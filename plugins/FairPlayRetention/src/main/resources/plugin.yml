@@ -36,3 +36,9 @@ permissions:
   fairplayretention.spectate:
     description: Access spectate commands without consuming daily free allowance.
     default: false
+  fairplay.staff.helper:
+    description: Helper staff role subject to 30-minute punishment caps.
+    default: false
+  fairplay.staff.mod:
+    description: Moderator staff role subject to 24-hour punishment caps.
+    default: false
