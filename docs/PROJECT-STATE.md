@@ -35,12 +35,13 @@ FairPlayRetention provides trial/grace access, daily ranked-play accounting in A
   - PandaSpigot 1.8.8 build 226 headless smoke passed: pinned server and ProtocolLib checksums verified, all nine configured plugin artifacts enabled, no plugin-load exceptions, and clean shutdown.
   - Docker staging E2E passed with AuthMe, ProtocolLib, H2-backed FairPlayRetention startup, RCON readiness, and LuckPerms supporter transition.
 - The smoke test proves the configured plugin artifacts load on the pinned PandaSpigot build. It does not prove AuthMe's live pre-auth packet restrictions or real player-session behaviour.
-- Docker staging E2E does not validate AuthMe's full live pre-auth behaviour or the complete production plugin set.
+- Docker staging E2E does not validate AuthMe's full live pre-auth behaviour or the complete production plugin set. Review of `scripts/e2e-staging-test.sh` also confirms it does not install `configs/plugins/AuthMe/security-overrides.yml`; it downloads AuthMe and ProtocolLib and checks plugin enablement, H2, RCON, and a LuckPerms transition only.
+- The staging compose file publishes the Minecraft port, but the CI job's ephemeral runner is not a reachable two-client test environment. No live client validation has been performed.
 - No production restore drill, same-public-IP AuthMe test, full staff-account review, 5 GB quota simulation, or Discord 429/timeout test has been evidenced.
 
 ## Active risks and owner gates
 
-1. **Cracked identity:** AuthMe config and ProtocolLib dependency are pinned and load in CI, but live pre-auth restrictions, packet protections, and session isolation still require validation with actual clients.
+1. **Cracked identity:** AuthMe config and ProtocolLib dependency are pinned and load in CI, but the CI staging script does not apply the security override fragment. Effective-config verification and live pre-auth restrictions, packet protections, and session isolation still require validation with actual clients. Use `docs/authme-live-validation.md`.
 2. **Staff compromise:** staff credentials must be unique; only the owner should retain operator/admin authority. Discord link identity must be checked by account ID, not display name.
 3. **Best-effort Discord:** webhook overload/outage drops notifications. Preserve local logs and independent audit evidence; do not rely on Discord as the only staff audit record.
 4. **Backup/restore:** the script cannot independently prove the server process is stopped; the operator's SERVER_STOPPED=true assertion must only be set after a confirmed clean stop. Private age identity must remain off-node. A real decrypt-and-restore drill is mandatory.
@@ -49,7 +50,7 @@ FairPlayRetention provides trial/grace access, daily ranked-play accounting in A
 
 ## Next actions
 
-1. Verify AuthMe 5.6.0 packet protections and all unauthenticated action restrictions on the live staging stack.
+1. Apply the AuthMe override to the generated 5.6.0 config on a reachable staging server, verify effective values, and run `docs/authme-live-validation.md` with two clients behind the same public IP.
 2. Run two clients behind the same public IP to test session isolation and registration cap side effects.
 3. Validate staff role assignment and punishment limits with actual configured command aliases.
 4. Execute an encrypted backup and isolated decrypt/restore drill using an off-node volume.
