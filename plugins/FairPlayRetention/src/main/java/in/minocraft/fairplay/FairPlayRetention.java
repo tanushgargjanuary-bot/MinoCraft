@@ -63,7 +63,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         reportCooldownMillis = Math.max(1, getConfig().getLong("discord.report-cooldown-seconds", 60)) * 1000L;
         trialGroup = getConfig().getString("trial-group", "trial_vip");
         restrictedGroup = getConfig().getString("restricted-group", "restricted");
-        passGroup = getConfig().getString("pass-group", "pass");
+        passGroup = getConfig().getString("pass-group", "supporter");
         bypassPermission = getConfig().getString("bypass-permission", "fairplayretention.bypass");
         gatedCommands = normalizedList(getConfig().getStringList("gated-commands"));
         moderationCommands = normalizedList(getConfig().getStringList("combat.moderation-commands"));
@@ -255,7 +255,29 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         String raw = event.getMessage().substring(1).trim();
         if (raw.isEmpty()) return;
         String[] parts = raw.split("\\s+", 3);
+        String[] commandArgs = raw.split("\\s+");
         String command = parts[0].toLowerCase(Locale.ROOT);
+        int commandColon = command.lastIndexOf(':');
+        if (commandColon >= 0) command = command.substring(commandColon + 1);
+        commandArgs[0] = command;
+        boolean adminStaff = actor.hasPermission("fairplay.admin");
+        boolean helperStaff = actor.hasPermission("fairplay.staff.helper");
+        boolean modStaff = actor.hasPermission("fairplay.staff.mod");
+        StaffDurationGuard.Result guard = StaffDurationGuard.evaluate(commandArgs, helperStaff, modStaff, adminStaff);
+        if (guard != StaffDurationGuard.Result.ALLOW) {
+            event.setCancelled(true);
+            String reason = switch (guard) {
+                case BLOCK_HELPER_COMMAND -> "Helpers cannot use /ban, /tempban or /kick.";
+                case BLOCK_DURATION -> helperStaff && !modStaff
+                        ? "Helper punishment duration is capped at 30 minutes."
+                        : "Moderator punishment duration is capped at 24 hours.";
+                case BLOCK_PERMANENT -> "Permanent punishment commands are not permitted for this staff rank.";
+                default -> "Punishment command blocked.";
+            };
+            actor.sendMessage(ChatColor.RED + reason);
+            sendWebhook(staffWebhookEnv, "BLOCKED punishment command by " + actor.getName() + ": /" + raw + " (" + reason + ")");
+            return;
+        }
         int colon = command.lastIndexOf(':');
         if (colon >= 0) command = command.substring(colon + 1);
 
@@ -319,7 +341,8 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
     }
 
     private boolean isStaff(Player player) {
-        return player.isOp() || player.hasPermission("fairplayretention.staff");
+        return player.isOp() || player.hasPermission("fairplayretention.staff")
+                || player.hasPermission("fairplay.staff.helper") || player.hasPermission("fairplay.staff.mod");
     }
 
     private void sendWebhook(String envName, String message) {
@@ -351,6 +374,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
     }
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (command.getName().equalsIgnoreCase("fp")) return handleFpCommand(sender, args);
         if (command.getName().equalsIgnoreCase("howitworks")) {
             int current = getConfig().getInt("funding.current-inr", 0);
             int target = getConfig().getInt("funding.target-inr", 99);
@@ -393,18 +417,83 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         return false;
     }
 
+    private boolean handleFpCommand(CommandSender sender, String[] args) {
+        if (args.length != 2 && args.length != 3) {
+            sender.sendMessage(ChatColor.YELLOW + "Usage: /fp grant <player> <days> | /fp status <player>");
+            return true;
+        }
+        String sub = args[0].toLowerCase(Locale.ROOT);
+        if (!FpCommandSupport.mayGrant(sender instanceof org.bukkit.command.ConsoleCommandSender, sender.hasPermission("fairplay.admin"))) {
+            sender.sendMessage(ChatColor.RED + "Only console or fairplay.admin may use /fp.");
+            return true;
+        }
+        if (sub.equals("grant")) {
+            if (args.length != 3) {
+                sender.sendMessage(ChatColor.RED + "Only console or fairplay.admin may grant passes. Usage: /fp grant <player> <days>");
+                return true;
+            }
+            String name = args[1].replaceAll("[^A-Za-z0-9_]", "");
+            int days;
+            try { days = Integer.parseInt(args[2]); } catch (NumberFormatException ex) { days = 0; }
+            if (name.isBlank() || !FpCommandSupport.validDays(days)) {
+                sender.sendMessage(ChatColor.RED + "Player name must be valid and days must be 1–3650.");
+                return true;
+            }
+            org.bukkit.OfflinePlayer target = Bukkit.getOfflinePlayer(name);
+            if (target.getUniqueId() == null) {
+                sender.sendMessage(ChatColor.RED + "Could not resolve that player.");
+                return true;
+            }
+            UUID id = target.getUniqueId();
+            long expiry = indiaClock.millis() + Duration.ofDays(days).toMillis();
+            setPassExpiry(id, expiry);
+            sender.sendMessage(ChatColor.GREEN + "Pass grant queued for " + name + " (" + days + " day(s)).");
+            sendWebhook(ownerWebhookEnv, "Pass granted: " + name + " (" + id + "), " + days + " day(s), expires " + java.time.Instant.ofEpochMilli(expiry).atZone(IndiaClock.ZONE) + ". By " + sender.getName());
+            return true;
+        }
+        if (sub.equals("status") && args.length == 2) {
+            String name = args[1].replaceAll("[^A-Za-z0-9_]", "");
+            if (name.isBlank()) { sender.sendMessage(ChatColor.RED + "Invalid player name."); return true; }
+            org.bukkit.OfflinePlayer target = Bukkit.getOfflinePlayer(name);
+            UUID id = target.getUniqueId();
+            Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
+                try {
+                    PlayerState state = store.load(id, indiaClock.today());
+                    long now = indiaClock.millis();
+                    String status = FpCommandSupport.status(name, state, now, graceMillis, dailyLimitSeconds);
+                    String message = (state != null && state.hasPass(now) ? ChatColor.GREEN
+                            : state != null && state.inGrace(now, graceMillis) ? ChatColor.AQUA : ChatColor.YELLOW) + status;
+                    Bukkit.getScheduler().runTask(this, () -> sender.sendMessage(message));
+                } catch (SQLException ex) {
+                    getLogger().log(Level.WARNING, "Could not read access status for " + name, ex);
+                    Bukkit.getScheduler().runTask(this, () -> sender.sendMessage(ChatColor.RED + "Could not read player status. Check server logs."));
+                }
+            });
+            return true;
+        }
+        sender.sendMessage(ChatColor.YELLOW + "Usage: /fp grant <player> <days> | /fp status <player>");
+        return true;
+    }
+
     /** Payment/admin integration entry point. Pass expiry is an absolute epoch-millisecond timestamp. */
     public void setPassExpiry(UUID playerId, long expiryMillis) {
         if (playerId == null) return;
         Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
             try {
                 store.setPassExpiry(playerId, expiryMillis);
-                PlayerState state = store.load(playerId, indiaClock.today());
-                if (state != null) {
-                    stateCache.put(playerId, state);
-                    Player player = Bukkit.getPlayer(playerId);
-                    if (player != null) Bukkit.getScheduler().runTask(this, () -> refreshAccessIfOnline(player, state));
+                long now = indiaClock.millis();
+                if (expiryMillis > now) {
+                    luckPerms.getUserManager().modifyUser(playerId, user -> {
+                        clearManagedGroups(user);
+                        user.data().add(Node.builder("group." + passGroup)
+                                .expiry(Duration.ofMillis(expiryMillis - now)).build());
+                    }).exceptionally(ex -> {
+                        getLogger().warning("LuckPerms supporter grant failed for " + playerId + ": " + ex.getMessage());
+                        return null;
+                    });
                 }
+                PlayerState state = store.load(playerId, indiaClock.today());
+                if (state != null) stateCache.put(playerId, state);
             } catch (SQLException ex) {
                 getLogger().log(Level.SEVERE, "Could not update pass expiry for " + playerId, ex);
             }

@@ -1,0 +1,28 @@
+services:
+  minocraft-staging:
+    image: itzg/minecraft-server:java17
+    container_name: minocraft-staging
+    restart: "no"
+    ports:
+      - "25565:25565"
+    environment:
+      EULA: "TRUE"
+      TYPE: "CUSTOM"
+      CUSTOM_SERVER: "https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/226/downloads/paperclip"
+      VERSION: "1.8.8"
+      PANDASPIGOT_SHA256: "ac73146b275230cbd0612ef0f3d6b40333abd3182beae457cad5321efff6359b"
+      MEMORY: "1300M"
+      INIT_MEMORY: "1300M"
+      MAX_MEMORY: "1300M"
+      JAVA_VERSION: "17"
+      ONLINE_MODE: "FALSE"
+      ENABLE_RCON: "false"
+      USE_AIKAR_FLAGS: "false"
+      JVM_OPTS: "-XX:+UseG1GC -XX:MaxGCPauseMillis=100"
+    volumes:
+      - ./staging/server:/data
+      - ./staging/plugins:/data/plugins:ro
+    mem_limit: 2g
+    cpus: 2.0
+    stdin_open: true
+    tty: true
