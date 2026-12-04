@@ -341,7 +341,8 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
     }
 
     private boolean isStaff(Player player) {
-        return player.isOp() || player.hasPermission("fairplayretention.staff")\n                || player.hasPermission("fairplay.staff.helper") || player.hasPermission("fairplay.staff.mod");
+        return player.isOp() || player.hasPermission("fairplayretention.staff")
+                || player.hasPermission("fairplay.staff.helper") || player.hasPermission("fairplay.staff.mod");
     }
 
     private void sendWebhook(String envName, String message) {
