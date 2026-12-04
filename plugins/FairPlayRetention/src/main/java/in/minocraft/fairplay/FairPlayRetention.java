@@ -191,9 +191,16 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
 
     @EventHandler public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
-        lastAccountingMillis.remove(id);
-        stateCache.remove(id);
+        Long previous = lastAccountingMillis.remove(id);
+        PlayerState state = stateCache.remove(id);
+        long now = indiaClock.millis();
         notifiedLimit.remove(id);
+        if (previous == null || state == null || state.inGrace(now, graceMillis) || state.hasPass(now)) return;
+        long elapsed = Math.max(0L, (now - previous) / 1000L);
+        if (elapsed > 0) Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
+            try { addSecondsAcrossIstMidnight(id, previous, now, elapsed); }
+            catch (SQLException ex) { getLogger().log(Level.WARNING, "Could not persist final playtime for " + id, ex); }
+        });
     }
 
     private void refreshAccessIfOnline(Player player, PlayerState state) {
