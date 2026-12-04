@@ -18,6 +18,7 @@ services:
       ONLINE_MODE: "FALSE"
       ENABLE_RCON: "true"
       RCON_PASSWORD: "minocraft-staging-rcon-only"
+      RCON_PORT: "25575"
       UID: "${STAGING_UID:-1000}"
       GID: "${STAGING_GID:-1000}"
       USE_AIKAR_FLAGS: "false"
