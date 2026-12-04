@@ -2,6 +2,7 @@
 # This is an override fragment, NOT a replacement AuthMe config.\n# Inventory protection requires the compatible packet interception dependency for your AuthMe build.
 settings:
   sessions:
+    enabled: true
     sessionExpireOnIpChange: true
   restrictions:
     maxRegPerIp: 2
