@@ -6,7 +6,7 @@ WORK="$(mktemp -d)"
 SERVER_URL="https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/226/downloads/paperclip"
 SERVER_SHA256="ac73146b275230cbd0612ef0f3d6b40333abd3182beae457cad5321efff6359b"
 PROTOCOLLIB_URL="https://github.com/dmulloy2/ProtocolLib/releases/download/5.4.0/ProtocolLib.jar"
-PROTOCOLLIB_SHA256="ee2e7ab9b5386f2d103081c4d108e61b1035df2ca692b53d6e2409fb1f5cacc"
+PROTOCOLLIB_SHA256="ee2e7ab9b5386f2d103081c4d108e61b1035df2ca692b53d6e2409fb1f5caccf"
 PLUGINS="$WORK/plugins"
 mkdir -p "$PLUGINS" "$WORK/logs" "$PLUGINS/ViaVersion" "$PLUGINS/AuthMe"
 
@@ -41,8 +41,7 @@ echo "$SERVER_SHA256  $WORK/server.jar" | sha256sum --check -
 # Immutable, version-specific plugin artifacts. ProtocolLib 5.4.0 is the
 # upstream release tested for Minecraft 1.8 and requires Java 17.
 download "$PROTOCOLLIB_URL" "$PLUGINS/ProtocolLib.jar"
-echo "Downloaded ProtocolLib artifact SHA256:"
-sha256sum "$PLUGINS/ProtocolLib.jar"
+echo "$PROTOCOLLIB_SHA256  $PLUGINS/ProtocolLib.jar" | sha256sum --check -
 download "https://cdn.modrinth.com/data/Vebnzrzj/versions/cfNN7sys/LuckPerms-Bukkit-5.4.145.jar" "$PLUGINS/LuckPerms.jar"
 download "https://github.com/AuthMe/AuthMeReloaded/releases/download/5.6.0/AuthMe-5.6.0-legacy.jar" "$PLUGINS/AuthMe.jar"
 download "https://github.com/SkinsRestorer/SkinsRestorer/releases/download/15.12.6/SkinsRestorer.jar" "$PLUGINS/SkinsRestorer.jar"
