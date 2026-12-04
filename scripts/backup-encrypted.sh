@@ -32,6 +32,12 @@ case "$BACKUP_DIR/" in
   "$ROOT/"*) echo "Refusing backup destination inside server root." >&2; exit 1 ;;
 esac
 [[ "$BACKUP_DIR" != "$ROOT" ]] || { echo "Backup destination must not be server root." >&2; exit 1; }
+ROOT_DEVICE="$(df -P "$ROOT" | awk 'END {print $1}')"
+BACKUP_DEVICE="$(df -P "$BACKUP_DIR" | awk 'END {print $1}')"
+[[ "$ROOT_DEVICE" != "$BACKUP_DEVICE" ]] || {
+  echo "Refusing backup: destination is on the same filesystem as the game server." >&2
+  exit 1
+}
 
 exec 9>"$ROOT/.backup.lock"
 flock -n 9 || { echo "Backup already running." >&2; exit 1; }
