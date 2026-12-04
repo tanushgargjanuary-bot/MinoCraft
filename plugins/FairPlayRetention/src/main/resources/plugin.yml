@@ -1,10 +1,9 @@
 name: FairPlayRetention
-version: 0.1.0
+version: 0.2.0
 main: in.minocraft.fairplay.FairPlayRetention
 author: MinoCraft
-description: Daily ranked access and moderation safety controls.
+description: Daily ranked access, grace periods and moderation safety controls.
 depend: [LuckPerms]
-softdepend: [DiscordSRV, StrikePractice]
 commands:
   howitworks:
     description: Explains the fair-play funding and access model.
@@ -13,6 +12,12 @@ commands:
     description: Report a player or issue to staff.
     usage: /report <player> <reason>
 permissions:
-  fairplayretention.admin:
-    description: Manage FairPlayRetention.
+  fairplayretention.bypass:
+    description: Bypass FairPlayRetention ranked command gates.
     default: op
+  fairplayretention.staff:
+    description: Staff moderation audit and combat lock integration.
+    default: op
+  fairplayretention.exempt:
+    description: Exempt from daily ranked playtime restrictions.
+    default: false
