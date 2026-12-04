@@ -255,7 +255,26 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         String raw = event.getMessage().substring(1).trim();
         if (raw.isEmpty()) return;
         String[] parts = raw.split("\\s+", 3);
+        String[] commandArgs = raw.split("\\s+");
         String command = parts[0].toLowerCase(Locale.ROOT);
+        boolean adminStaff = actor.hasPermission("fairplay.admin");
+        boolean helperStaff = actor.hasPermission("fairplay.staff.helper");
+        boolean modStaff = actor.hasPermission("fairplay.staff.mod");
+        StaffDurationGuard.Result guard = StaffDurationGuard.evaluate(commandArgs, helperStaff, modStaff, adminStaff);
+        if (guard != StaffDurationGuard.Result.ALLOW) {
+            event.setCancelled(true);
+            String reason = switch (guard) {
+                case BLOCK_HELPER_COMMAND -> "Helpers cannot use /ban, /tempban or /kick.";
+                case BLOCK_DURATION -> helperStaff && !modStaff
+                        ? "Helper punishment duration is capped at 30 minutes."
+                        : "Moderator punishment duration is capped at 24 hours.";
+                case BLOCK_PERMANENT -> "Permanent punishment commands are not permitted for this staff rank.";
+                default -> "Punishment command blocked.";
+            };
+            actor.sendMessage(ChatColor.RED + reason);
+            sendWebhook(staffWebhookEnv, "BLOCKED punishment command by " + actor.getName() + ": /" + raw + " (" + reason + ")");
+            return;
+        }
         int colon = command.lastIndexOf(':');
         if (colon >= 0) command = command.substring(colon + 1);
 
@@ -319,7 +338,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
     }
 
     private boolean isStaff(Player player) {
-        return player.isOp() || player.hasPermission("fairplayretention.staff");
+        return player.isOp() || player.hasPermission("fairplayretention.staff")\n                || player.hasPermission("fairplay.staff.helper") || player.hasPermission("fairplay.staff.mod");
     }
 
     private void sendWebhook(String envName, String message) {
