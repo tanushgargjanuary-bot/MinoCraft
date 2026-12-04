@@ -73,7 +73,7 @@ PY
   ./gradlew --no-daemon :spark-bukkit:shadowJar
 )
 cp "$WORK/spark-src/spark-bukkit/build/libs/spark-1.10.119-bukkit.jar" "$PLUGINS/spark.jar"
-if ! unzip -p "$PLUGINS/spark.jar" plugin.yml | grep -Eq '^version:[[:space:]]*1\\.10\\.119([[:space:]]|$)'; then
+if ! unzip -p "$PLUGINS/spark.jar" plugin.yml | grep -Fqx 'version: 1.10.119'; then
   echo "Built spark artifact is not version 1.10.119." >&2
   exit 1
 fi
