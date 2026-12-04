@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate operations shell scripts
-        run: bash -n scripts/backup-encrypted.sh scripts/test-backup-encrypted.sh scripts/cron-maintenance.sh scripts/production-start.sh scripts/e2e-staging-test.sh
+        run: bash -n scripts/backup-encrypted.sh scripts/test-backup-encrypted.sh scripts/cron-maintenance.sh scripts/production-start.sh scripts/e2e-staging-test.sh scripts/ci-server-smoke.sh
       - name: Test encrypted backup failure safety
         run: bash scripts/test-backup-encrypted.sh
       - uses: actions/setup-java@v4
@@ -56,7 +56,7 @@ jobs:
         with:
           name: FairPlayRetention.jar
           path: artifacts
-      - name: Boot PandaSpigot build 226 and verify plugin loading
+      - name: Boot PandaSpigot 226 with AuthMe and ProtocolLib
         run: bash scripts/ci-server-smoke.sh
 
   staging-e2e:
@@ -70,5 +70,5 @@ jobs:
         with:
           name: FairPlayRetention.jar
           path: artifacts
-      - name: Run Docker staging E2E (H2 + LuckPerms supporter transition)
+      - name: Run Docker staging E2E (AuthMe + ProtocolLib + H2 + LuckPerms)
         run: bash scripts/e2e-staging-test.sh
