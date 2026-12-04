@@ -66,7 +66,7 @@ for spec in "ProtocolLib:ProtocolLib.jar" "AuthMe:AuthMe.jar" "LuckPerms:LuckPer
   plugin="${spec%%:*}"
   jar="${spec#*:}"
   [[ -s "$PLUGIN_DIR/$jar" ]] || { echo "Missing staging plugin JAR: $PLUGIN_DIR/$jar" >&2; exit 1; }
-  if ! unzip -p "$PLUGIN_DIR/$jar" plugin.yml | grep -Eiq "^name:[[:space:]]*['"]?${plugin}['"]?[[:space:]]*$"; then
+  if ! unzip -p "$PLUGIN_DIR/$jar" plugin.yml | grep -Eiq "^name:[[:space:]]*${plugin}[[:space:]]*$"; then
     echo "Unexpected or missing plugin.yml name in $jar (expected $plugin)." >&2
     exit 1
   fi
