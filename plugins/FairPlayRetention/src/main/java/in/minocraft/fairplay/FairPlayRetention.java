@@ -495,7 +495,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
             }
             UUID id = target.getUniqueId();
             long expiry = indiaClock.millis() + Duration.ofDays(days).toMillis();
-            setPassExpiry(id, expiry);
+            setPassExpiry(id, name, expiry);
             sender.sendMessage(ChatColor.GREEN + "Pass grant queued for " + name + " (" + days + " day(s)).");
             sendWebhook("FAIRPLAY_OWNER_WEBHOOK", "Pass granted: " + name + " (" + id + "), " + days + " day(s), expires " + java.time.Instant.ofEpochMilli(expiry).atZone(IndiaClock.ZONE) + ". By " + sender.getName());
             return true;
@@ -526,20 +526,41 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
 
     /** Payment/admin integration entry point. Pass expiry is an absolute epoch-millisecond timestamp. */
     public void setPassExpiry(UUID playerId, long expiryMillis) {
+        setPassExpiry(playerId, null, expiryMillis);
+    }
+
+    private void setPassExpiry(UUID playerId, String username, long expiryMillis) {
         if (playerId == null) return;
         Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
             try {
                 store.setPassExpiry(playerId, expiryMillis);
                 long now = indiaClock.millis();
-                if (expiryMillis > now) {
-                    luckPerms.getUserManager().modifyUser(playerId, user -> {
-                        clearManagedGroups(user);
-                        user.data().add(Node.builder("group." + passGroup)
-                                .expiry(Duration.ofMillis(expiryMillis - now)).build());
-                    }).exceptionally(ex -> {
-                        getLogger().warning("LuckPerms supporter grant failed for " + playerId + ": " + ex.getMessage());
-                        return null;
-                    });
+                if (expiryMillis > now && luckPerms != null) {
+                    if (username != null && !username.isBlank()) {
+                        // Offline grants must persist the UUID/name mapping as well as the user node,
+                        // otherwise LuckPerms may not resolve "DummyPlayer" by name until first join.
+                        luckPerms.getUserManager().savePlayerData(playerId, username)
+                                .thenCompose(ignored -> luckPerms.getUserManager().loadUser(playerId, username))
+                                .thenCompose(user -> {
+                                    clearManagedGroups(user);
+                                    user.data().add(Node.builder("group." + passGroup)
+                                            .expiry(Duration.ofMillis(expiryMillis - now)).build());
+                                    return luckPerms.getUserManager().saveUser(user);
+                                }).exceptionally(ex -> {
+                                    getLogger().warning("LuckPerms supporter grant failed for " + username
+                                            + " (" + playerId + "): " + ex.getMessage());
+                                    return null;
+                                });
+                    } else {
+                        luckPerms.getUserManager().modifyUser(playerId, user -> {
+                            clearManagedGroups(user);
+                            user.data().add(Node.builder("group." + passGroup)
+                                    .expiry(Duration.ofMillis(expiryMillis - now)).build());
+                        }).exceptionally(ex -> {
+                            getLogger().warning("LuckPerms supporter grant failed for " + playerId + ": " + ex.getMessage());
+                            return null;
+                        });
+                    }
                 }
                 PlayerState state = store.load(playerId, indiaClock.today());
                 if (state != null) stateCache.put(playerId, state);
