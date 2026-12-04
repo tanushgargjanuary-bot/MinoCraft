@@ -16,6 +16,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.entity.Projectile;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.net.URI;
@@ -250,8 +251,9 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         }
 
         if (!gatedCommands.contains(command)) return;
+        String commandPermission = "fairplayretention." + command;
         boolean permissionGranted = actor.hasPermission(bypassPermission)
-                || gatedPermissions.stream().anyMatch(actor::hasPermission);
+                || (gatedPermissions.contains(commandPermission) && actor.hasPermission(commandPermission));
         if (permissionGranted) return;
 
         PlayerState state = stateCache.get(actor.getUniqueId());
@@ -272,10 +274,13 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCombat(EntityDamageByEntityEvent event) {
-        if (!(event.getDamager() instanceof Player) || !(event.getEntity() instanceof Player)) return;
+        Player attacker = null;
+        if (event.getDamager() instanceof Player direct) attacker = direct;
+        else if (event.getDamager() instanceof Projectile projectile && projectile.getShooter() instanceof Player shooter) attacker = shooter;
+        if (attacker == null || !(event.getEntity() instanceof Player victim)) return;
         long now = indiaClock.millis();
-        combatLockout.record(((Player) event.getDamager()).getUniqueId(), now);
-        combatLockout.record(((Player) event.getEntity()).getUniqueId(), now);
+        combatLockout.record(attacker.getUniqueId(), now);
+        combatLockout.record(victim.getUniqueId(), now);
     }
 
     private boolean isStaff(Player player) {
