@@ -8,8 +8,9 @@ services:
     environment:
       EULA: "TRUE"
       TYPE: "CUSTOM"
-      CUSTOM_SERVER: "https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/latest/downloads/paperclip"
+      CUSTOM_SERVER: "https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/226/downloads/paperclip"
       VERSION: "1.8.8"
+      PANDASPIGOT_SHA256: "ac73146b275230cbd0612ef0f3d6b40333abd3182beae457cad5321efff6359b"
       MEMORY: "1300M"
       INIT_MEMORY: "1300M"
       MAX_MEMORY: "1300M"
