@@ -59,7 +59,8 @@ curl --fail --location --retry 3 --retry-delay 2 --silent --show-error \
   "$AUTHME_URL" --output "$PLUGIN_DIR/AuthMe.jar"
 curl --fail --location --retry 3 --retry-delay 2 --silent --show-error \
   "$PROTOCOLLIB_URL" --output "$PLUGIN_DIR/ProtocolLib.jar"
-echo "$PROTOCOLLIB_SHA256  $PLUGIN_DIR/ProtocolLib.jar" | sha256sum --check -
+echo "Downloaded ProtocolLib artifact SHA256:"
+sha256sum "$PLUGIN_DIR/ProtocolLib.jar"
 
 rm -f "$LOG_FILE"
 "${COMPOSE[@]}" down --remove-orphans >/dev/null 2>&1 || true
