@@ -2,7 +2,7 @@
 
 - [ ] Pin exact PandaSpigot binary hash; verify Java 17 startup.
 - [ ] Pin plugin release files and checksums; confirm each is the Bukkit/Spigot artifact, not a Fabric/Velocity artifact.
-- [ ] Build FairPlayRetention with Java 17 and run `mvn clean verify`.
+- [ ] Build FairPlayRetention with Java 17 and run mvn clean verify.
 - [ ] Confirm CI reports green for the current PR head SHA and artifact exists.
 - [ ] Test H2 cold start, stop/restart recovery, corrupt-file handling and backup/restore.
 - [ ] Test MySQL connection, invalid credentials, disconnect/reconnect and schema permissions.
@@ -23,19 +23,20 @@
 
 ## Phase 3: operational security
 
-- [ ] Merge AuthMe overrides into the generated 5.6.0 config; confirm reusable sessions are disabled and inventory is protected before login.
-- [ ] Verify unauthenticated players cannot move, chat, execute commands, pick up items, open inventories or interact with containers.
+- [ ] Pin a ProtocolLib build compatible with PandaSpigot 1.8.8 and the AuthMe 5.6.0 legacy JAR; include it in staging and CI smoke tests. AuthMe 5.6.0 requires ProtocolLib for inventory and tab-completion packet protection.
+- [ ] Merge AuthMe overrides into the generated 5.6.0 config; confirm reusable sessions are disabled, ForceSingleSession is enabled, and inventory/tab-completion protection is active.
+- [ ] Verify unauthenticated players cannot move, chat, execute non-auth commands, tab-complete, pick up items, open inventories or interact with containers.
 - [ ] Test two clients behind the same public IP; confirm a second client cannot inherit an authenticated session.
-- [ ] Confirm AuthMe registration throttles and max registrations per IP behave as expected on the exact release.
+- [ ] Confirm AuthMe registration throttles and max registrations per IP behave as expected on the exact release; evaluate shared-NAT false positives from the cap of two.
 - [ ] Verify staff Discord accounts are linked and owner-verified before LuckPerms staff nodes are granted.
 - [ ] Keep only the owner as operator; grant helpers/moderators least-privilege LuckPerms nodes and test punishment caps with real command aliases.
 - [ ] Verify staff accounts use unique high-entropy AuthMe passwords, no shared credentials, and an out-of-band recovery procedure.
 - [ ] Confirm Discord console forwarding excludes INFO/WARN and join/leave noise; test HTTP 429, 5xx, timeout and invalid webhook behavior.
 - [ ] Verify Discord reports and audit events are intentionally dropped during backoff rather than retried in a burst; staff know that delivery is best-effort.
 - [ ] Configure a separate off-node backup volume and an AGE recipient; keep the age identity/private key outside the game node.
-- [ ] Stop the server cleanly before running `scripts/backup-encrypted.sh`; verify the archive can be decrypted and restored in an isolated staging directory.
+- [ ] Stop the server cleanly before running scripts/backup-encrypted.sh; verify the archive can be decrypted and restored in an isolated staging directory.
 - [ ] Confirm routine cron never deletes backups; retention runs only after a new encrypted backup is published.
 - [ ] Test the 5 GB quota with a nearly full disk; verify backup preflight fails safely and does not delete the last known-good backup.
-- [ ] Confirm logs rotate while preserving `latest.log`; monitor disk use and alert before the node reaches its hard quota.
+- [ ] Confirm logs rotate while preserving latest.log; monitor disk use and alert before the node reaches its hard quota.
 - [ ] Verify staging RCON password is generated privately and is not the compose default; never expose RCON publicly.
 - [ ] Confirm staging uses the pinned PandaSpigot build and exact production plugin JARs; empty-plugin boot is not a production compatibility test.
