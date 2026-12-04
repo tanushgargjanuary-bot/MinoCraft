@@ -147,7 +147,6 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
             UUID id = player.getUniqueId();
             long previousMillis = lastAccountingMillis.getOrDefault(id, now);
             lastAccountingMillis.put(id, now);
-            long elapsedSeconds = eligibleSeconds(before, previousMillis, now);
             Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
                 try {
                     PlayerState before = store.loadOrCreate(id, now, today);
@@ -155,6 +154,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                         Bukkit.getScheduler().runTask(this, () -> refreshAccessIfOnline(player, before));
                         return;
                     }
+                    long elapsedSeconds = eligibleSeconds(before, previousMillis, now);
                     if (elapsedSeconds <= 0) return;
                     addSecondsAcrossIstMidnight(id, previousMillis, now, elapsedSeconds);
                     PlayerState after = store.load(id, today);
