@@ -13,20 +13,19 @@ for dir in "$LOG_DIR" "$BACKUP_DIR"; do
   esac
 done
 
-# Compress inactive log files older than 24h. latest.log is always left alone.
+# Purge first: compressing an old file changes its mtime and would otherwise extend retention.
+# latest.log is the active file and is always preserved.
 if [[ -d "$LOG_DIR" ]]; then
+  find "$LOG_DIR" -type f ! -name 'latest.log' -mmin +7200 -exec rm -f -- {} +
   find "$LOG_DIR" -type f -name '*.log' ! -name 'latest.log' -mmin +1440 -print0 |
     while IFS= read -r -d '' file; do
       gzip -f -- "$file"
     done
-
-  # Enforce a five-day retention ceiling for both plain and compressed logs.
-  find "$LOG_DIR" -type f ! -name 'latest.log' -mmin +7200 -delete
-  find "$LOG_DIR" -mindepth 1 -type d -empty -delete
+  find "$LOG_DIR" -mindepth 1 -type d -empty -exec rmdir -- {} +
 fi
 
 # Backups older than five days are intentionally purged to respect the 5GB quota.
 if [[ -d "$BACKUP_DIR" ]]; then
-  find "$BACKUP_DIR" -type f -mmin +7200 -delete
-  find "$BACKUP_DIR" -mindepth 1 -type d -empty -delete
+  find "$BACKUP_DIR" -type f -mmin +7200 -exec rm -f -- {} +
+  find "$BACKUP_DIR" -mindepth 1 -type d -empty -exec rmdir -- {} +
 fi
