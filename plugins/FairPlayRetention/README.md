@@ -7,62 +7,50 @@ Java 17 plugin targeting Spigot API 1.8.8 and LuckPerms API 5.4. It has no Strik
 - Three-day grace period begins at the first recorded join. A temporary LuckPerms `trial_vip` group node expires at the stored first-join timestamp plus three days.
 - After grace, online time is accumulated in daily buckets using `Asia/Kolkata`. Allowance resets at 00:00 IST.
 - At 45 minutes, LuckPerms moves the player to `restricted`. The plugin never kicks the player. Configured ranked commands are intercepted; unranked play remains available.
-- A paid pass expiry is stored as an absolute epoch-millisecond timestamp. Payment/admin integrations call `setPassExpiry(UUID, expiryMillis)`.
-- PvP combat timestamps are recorded for direct and projectile player damage. Staff /freeze, /mute, /warn and /kick are blocked when either participant is inside the configured combat-lock window.
-- Staff moderation command attempts are sent asynchronously to `FAIRPLAY_STAFF_WEBHOOK`.
-- `/report <player> <reason>` has a 60-second per-player cooldown and asynchronously posts to `FAIRPLAY_OWNER_WEBHOOK`.
-- `/howitworks` renders the configured lines and `{funding_current}` / `{funding_target}` placeholders.
+- A paid pass expiry is stored as an absolute epoch-millisecond timestamp. Trusted payment/admin integrations call `setPassExpiry(UUID, expiryMillis)`.
+- PvP combat timestamps are recorded for direct and projectile player damage. Configured staff moderation commands are blocked while either participant is inside the combat-lock window.
+- Staff moderation command attempts are sent asynchronously to the staff webhook.
+- `/report <player> <reason>` has a 60-second per-player cooldown and asynchronously posts to the owner webhook.
+- `/howitworks` renders configured lines and `{funding_current}` / `{funding_target}` placeholders.
 
 ## Storage
 
-HikariCP uses MySQL only when the private secrets file supplies a nonblank mysql-url. A missing secrets file or blank mysql-url automatically selects persistent file-based H2 under the plugin data folder. Schema creation is automatic. Player first-join timestamps, paid-pass expiry, and IST-day playtime counters are stored transactionally.
+HikariCP uses MySQL only when the selected private secrets file contains a nonblank `mysql-url`. A missing secrets file or blank URL selects persistent file-based H2 under the plugin data folder. Schema creation is automatic. A nonblank unsupported JDBC URL or unreachable MySQL endpoint fails startup; the plugin does not silently switch databases.
 
-The H2 fallback is a persistent embedded database, not an in-memory test database. Back up the plugin data folder or MySQL database with the server stopped or a database-consistent backup method.
+The H2 fallback is persistent embedded storage, not an in-memory test database. Back up the plugin data folder or MySQL database with the server stopped or with a database-consistent backup method.
 
 ## LuckPerms setup
 
-Create groups `trial_vip`, `restricted`, and `pass`. Grant the command-specific access nodes only to trial and paid-pass groups:
+Create groups `trial_vip`, `restricted`, and `supporter`. Run the reviewed commands in [configs/plugins/LuckPerms/setup-commands.txt](../../configs/plugins/LuckPerms/setup-commands.txt). Grant the ranked/rematch/spectate bypass nodes only to the trial and supporter groups; do not grant them to `default` or `restricted`.
 
-```text
-/lp group trial_vip permission set fairplayretention.ranked true
-/lp group trial_vip permission set fairplayretention.rematch true
-/lp group trial_vip permission set fairplayretention.spectate true
-/lp group pass permission set fairplayretention.ranked true
-/lp group pass permission set fairplayretention.rematch true
-/lp group pass permission set fairplayretention.spectate true
-```
-
-Do not grant these nodes to `default` or `restricted`. Daily free players are allowed by their stored allowance; after exhaustion, the nodes are absent and configured commands are blocked. `fairplayretention.bypass` is reserved for trusted operators.
+The configured pass group defaults to `supporter`. The plugin's command `/fp grant <player> <days>` assigns that configured pass group. `fairplayretention.bypass` and `fairplay.admin` are owner/operator-level permissions.
 
 ## Configuration and secrets
 
-- MySQL credentials and JDBC URL live in the private `plugins/FairPlayRetention/secrets.yml` file. Never put them in `config.yml` or commit them.
-- Webhook URLs live in that same secrets file; the legacy environment variables remain supported as fallback.
-- Edit `gated-commands`, `gated-permissions`, `combat.moderation-commands`, funding values and `howitworks.lines` in config.yml.
+- Runtime configuration is `plugins/FairPlayRetention/config.yml`; the repository file under `src/main/resources` is the packaged default.
+- The plugin checks for `configs/plugins/FairPlayRetention/secrets.yml` relative to the server root first. If that file does not exist, it checks `plugins/FairPlayRetention/secrets.yml` in the plugin data folder. If both exist, the repository-root path takes precedence.
+- Prefer one private secrets file only. If using the plugin data path, ensure no stale root-level secrets file shadows it.
+- Copy [secrets.example.yml](../../configs/plugins/FairPlayRetention/secrets.example.yml) to the chosen private location, replace all placeholders, and restrict permissions (for example, mode 600). Never commit the real file.
+- The plugin reads `mysql-url`, `mysql-username`, `mysql-password`, `discord-owner-webhook`, and `discord-staff-webhook`.
+- Legacy environment variables `FAIRPLAY_OWNER_WEBHOOK` and `FAIRPLAY_STAFF_WEBHOOK` remain webhook fallbacks when the corresponding secret value is blank.
+- A blank `mysql-url` selects H2. A nonblank but unreachable MySQL URL fails startup.
 
 ## Build and tests
 
-`mvn --batch-mode clean verify` runs storage recovery, IST boundary and combat lockout tests and packages the shaded `FairPlayRetention.jar`. The GitHub Actions workflow uploads the same JAR as an artifact.
+```bash
+mvn --batch-mode --no-transfer-progress clean verify
+```
 
-## Limits / integration boundaries
+This runs the unit tests and packages the shaded `FairPlayRetention.jar`. GitHub Actions uploads the artifact from the tested commit.
 
-- This plugin intentionally does not integrate with a PvP plugin API. Gated command names must match the commands registered by the chosen PvP plugin.
-- The pass API is an integration point, not a payment processor. A trusted payment provider/admin integration must call it after payment verification.
-- The funding meter reads configured current/target values; an external donation/payment system must update config if the value should change automatically.
+## Limits and integration boundaries
+
+- Gated command labels must match the commands registered by the chosen PvP plugin; this plugin has no PvP plugin API dependency.
+- The pass API is an integration point, not a payment processor. A trusted payment/admin integration must call it only after payment verification.
+- The funding meter reads configured current/target values; an external donation/payment system must update config if values should change automatically.
 - The command event only intercepts player-issued commands; console-issued moderation commands are not blocked by player combat lockout.
+- Validate moderation aliases and duration argument position against the exact installed plugin. The guard does not understand arbitrary custom command syntaxes.
 
-## Phase 3 secrets and webhook controls
+## Webhook delivery semantics
 
-Copy `configs/plugins/FairPlayRetention/secrets.example.yml` to
-`configs/plugins/FairPlayRetention/secrets.yml` (the repository-root path) or to the live plugin
-data directory as `plugins/FairPlayRetention/secrets.yml`; the repository-root file takes priority.
-Restrict access (for example, chmod 600). The plugin
-reads `mysql-url`, `mysql-username`, `mysql-password`, `discord-owner-webhook`, and
-`discord-staff-webhook` from this file. Missing secrets.yml or a blank mysql-url uses persistent
-H2. A nonblank but unreachable MySQL URL fails startup rather than silently switching databases.
-The legacy FAIRPLAY_OWNER_WEBHOOK and FAIRPLAY_STAFF_WEBHOOK environment variables remain webhook
-fallbacks. Never commit the real secrets.yml.
-
-Webhook dispatch has a global four-request-starts-per-second ceiling. Messages that arrive while
-the limiter is busy or during error backoff are dropped, not queued. Non-2xx responses trigger
-bounded exponential backoff (numeric Retry-After is honored); transport failures also back off.
+Webhook dispatch uses one shared global ceiling of four request starts per second and permits one in-flight request. Messages arriving while the limiter is busy or during error backoff are dropped, not queued. Non-2xx responses trigger bounded exponential backoff; numeric `Retry-After` is honoured. Transport failures also back off. This is best-effort notification delivery, not a durable audit queue. Preserve local logs and database evidence.
