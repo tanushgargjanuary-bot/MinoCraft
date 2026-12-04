@@ -386,9 +386,9 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                     .build();
             http.sendAsync(request, HttpResponse.BodyHandlers.discarding())
                     .thenAccept(response -> {
-                        webhookInFlight.set(false);
                         if (response.statusCode() >= 200 && response.statusCode() < 300) {
                             webhookFailureCount.set(0);
+                            webhookInFlight.set(false);
                             return;
                         }
                         long failures = Math.min(6, webhookFailureCount.incrementAndGet());
@@ -397,14 +397,15 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                                     catch (NumberFormatException ignored) { return 0L; } }).orElse(0L);
                         long delaySeconds = retryAfter > 0 ? retryAfter : Math.min(60L, 1L << failures);
                         webhookBackoffUntilNanos.set(System.nanoTime() + Duration.ofSeconds(delaySeconds).toNanos());
+                        webhookInFlight.set(false);
                         getLogger().warning("Discord webhook returned HTTP " + response.statusCode()
                                 + "; dropping messages for " + delaySeconds + "s.");
                     })
                     .exceptionally(error -> {
-                        webhookInFlight.set(false);
                         long failures = Math.min(6, webhookFailureCount.incrementAndGet());
                         long delaySeconds = Math.min(60L, 1L << failures);
                         webhookBackoffUntilNanos.set(System.nanoTime() + Duration.ofSeconds(delaySeconds).toNanos());
+                        webhookInFlight.set(false);
                         getLogger().warning("Discord webhook delivery failed; dropping messages for "
                                 + delaySeconds + "s: " + error.getMessage());
                         return null;
