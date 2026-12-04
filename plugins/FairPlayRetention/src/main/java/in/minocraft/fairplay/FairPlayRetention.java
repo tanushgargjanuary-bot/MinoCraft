@@ -15,6 +15,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.net.URI;
@@ -36,6 +37,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
     private final Map<UUID, Long> lastReportAt = new ConcurrentHashMap<>();
     private CombatLockout combatLockout;
     private final Map<UUID, PlayerState> stateCache = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastAccountingMillis = new ConcurrentHashMap<>();
     private final Set<UUID> notifiedLimit = ConcurrentHashMap.newKeySet();
     private LuckPerms luckPerms;
     private UsageStore store;
@@ -114,9 +116,11 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
             try {
                 LocalDate today = indiaClock.today();
-                PlayerState state = store.loadOrCreate(player.getUniqueId(), indiaClock.millis(), today);
+                long joinedAt = indiaClock.millis();
+                PlayerState state = store.loadOrCreate(player.getUniqueId(), joinedAt, today);
                 Bukkit.getScheduler().runTask(this, () -> {
                     stateCache.put(player.getUniqueId(), state);
+                    lastAccountingMillis.put(player.getUniqueId(), joinedAt);
                     if (player.isOnline()) refreshAccess(player, state);
                 });
             } catch (SQLException ex) {
@@ -131,6 +135,9 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         long now = indiaClock.millis();
         for (Player player : Bukkit.getOnlinePlayers()) {
             UUID id = player.getUniqueId();
+            long previousMillis = lastAccountingMillis.getOrDefault(id, now);
+            lastAccountingMillis.put(id, now);
+            long elapsedSeconds = Math.max(0L, Math.min(120L, (now - previousMillis) / 1000L));
             Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
                 try {
                     PlayerState before = store.loadOrCreate(id, now, today);
@@ -138,7 +145,8 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                         Bukkit.getScheduler().runTask(this, () -> refreshAccessIfOnline(player, before));
                         return;
                     }
-                    store.addDailySeconds(id, today, MINUTE_SECONDS);
+                    if (elapsedSeconds <= 0) return;
+                    addSecondsAcrossIstMidnight(id, previousMillis, now, elapsedSeconds);
                     PlayerState after = store.load(id, today);
                     if (after != null) Bukkit.getScheduler().runTask(this, () -> {
                         stateCache.put(id, after);
@@ -155,6 +163,27 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                 }
             });
         }
+    }
+
+    private void addSecondsAcrossIstMidnight(UUID id, long fromMillis, long toMillis, long elapsedSeconds) throws SQLException {
+        LocalDate fromDay = java.time.Instant.ofEpochMilli(fromMillis).atZone(IndiaClock.ZONE).toLocalDate();
+        LocalDate toDay = java.time.Instant.ofEpochMilli(toMillis).atZone(IndiaClock.ZONE).toLocalDate();
+        if (fromDay.equals(toDay)) {
+            store.addDailySeconds(id, fromDay, elapsedSeconds);
+            return;
+        }
+        long boundary = fromDay.plusDays(1).atStartOfDay(IndiaClock.ZONE).toInstant().toEpochMilli();
+        long beforeMidnight = Math.max(0L, (boundary - fromMillis) / 1000L);
+        long afterMidnight = Math.max(0L, elapsedSeconds - beforeMidnight);
+        if (beforeMidnight > 0) store.addDailySeconds(id, fromDay, beforeMidnight);
+        if (afterMidnight > 0) store.addDailySeconds(id, toDay, afterMidnight);
+    }
+
+    @EventHandler public void onQuit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        lastAccountingMillis.remove(id);
+        stateCache.remove(id);
+        notifiedLimit.remove(id);
     }
 
     private void refreshAccessIfOnline(Player player, PlayerState state) {
