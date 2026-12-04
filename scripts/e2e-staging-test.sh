@@ -72,7 +72,22 @@ if ! docker exec "$CONTAINER" tail -n 300 /data/logs/latest.log | grep -Fq "Fair
   exit 1
 fi
 
-echo "Server ready with H2; creating the test group and granting DummyPlayer..."
+echo "Server ready with H2; waiting for the RCON listener..."
+rcon_ready=0
+for _ in $(seq 1 15); do
+  if timeout 2s docker exec "$CONTAINER" rcon-cli "list" >/dev/null 2>&1; then
+    rcon_ready=1
+    break
+  fi
+  sleep 1
+done
+if [[ "$rcon_ready" -ne 1 ]]; then
+  echo "FAIL: RCON did not become ready after the server reached Done." >&2
+  docker exec "$CONTAINER" tail -n 160 /data/logs/latest.log >&2 || true
+  exit 1
+fi
+
+echo "RCON ready; creating the test group and granting DummyPlayer..."
 # RCON executes server-console command syntax; omit the leading slash used in player chat.
 timeout 10s docker exec "$CONTAINER" rcon-cli "lp creategroup supporter"
 timeout 10s docker exec "$CONTAINER" rcon-cli "fp grant DummyPlayer 30"
@@ -92,6 +107,7 @@ done
 if [[ "$passed" -ne 1 ]]; then
   echo "FAIL: DummyPlayer was not moved to supporter in LuckPerms." >&2
   printf '%s\n' "$output" >&2
+  docker exec "$CONTAINER" tail -n 160 /data/logs/latest.log >&2 || true
   exit 1
 fi
 
