@@ -1,0 +1,18 @@
+name: FairPlayRetention
+version: 0.1.0
+main: in.minocraft.fairplay.FairPlayRetention
+author: MinoCraft
+description: Daily ranked access and moderation safety controls.
+depend: [LuckPerms]
+softdepend: [DiscordSRV, StrikePractice]
+commands:
+  howitworks:
+    description: Explains the fair-play funding and access model.
+    usage: /howitworks
+  report:
+    description: Report a player or issue to staff.
+    usage: /report <player> <reason>
+permissions:
+  fairplayretention.admin:
+    description: Manage FairPlayRetention.
+    default: op
