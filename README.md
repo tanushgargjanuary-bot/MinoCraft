@@ -29,7 +29,7 @@ These are version-pinned upstream sources/download pages for the intended 1.8.8 
 
 | Component | Pinned version/source | Download or source |
 |---|---|---|
-| PandaSpigot | Minecraft 1.8.8, source commit `6bee6735a5d5503a312c61a2b4da3df8a7212586` | [Source commit](https://github.com/hpfxd/PandaSpigot/commit/6bee6735a5d5503a312c61a2b4da3df8a7212586) · [1.8.8 build endpoint](https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/latest/downloads/paperclip) |
+| PandaSpigot | Minecraft 1.8.8 build 226; SHA256 `ac73146b275230cbd0612ef0f3d6b40333abd3182beae457cad5321efff6359b` | [Source commit](https://github.com/hpfxd/PandaSpigot/commit/6bee6735a5d5503a312c61a2b4da3df8a7212586) · [Build 226 paperclip](https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/226/downloads/paperclip) |
 | LuckPerms Bukkit | 5.4.145 | [Bukkit release](https://modrinth.com/plugin/luckperms/version/v5.4.145-bukkit) |
 | AuthMeReloaded | 5.6.0 legacy JAR for 1.8.x–1.17.x | [Official release](https://github.com/AuthMe/AuthMeReloaded/releases/tag/5.6.0) |
 | SkinsRestorer | 15.12.6 Bukkit JAR | [Official release](https://github.com/SkinsRestorer/SkinsRestorer/releases/tag/15.12.6) |
@@ -41,7 +41,7 @@ These are version-pinned upstream sources/download pages for the intended 1.8.8 
 
 **FAWE setup-only note:** modern upstream FAWE releases target newer Minecraft versions; do not install current FAWE 2.x on 1.8.8. The legacy fork above is source-pinned and must be built with its Gradle wrapper. It has no published immutable release artifact at the pinned source revision. Use it only in a separate map-building environment, then remove it before deploying the lean live plugins directory.
 
-**PandaSpigot note:** the official download endpoint selects the latest build for the fixed 1.8.8 game line. It is not an immutable binary URL. The source commit is pinned above; record the downloaded build hash in the deployment manifest.
+**PandaSpigot pin:** staging and CI use PandaSpigot 1.8.8 build 226 from the fixed build URL above and verify SHA256 `ac73146b275230cbd0612ef0f3d6b40333abd3182beae457cad5321efff6359b` before boot.
 
 ## FairPlayRetention behavior
 
@@ -49,12 +49,13 @@ These are version-pinned upstream sources/download pages for the intended 1.8.8 
 - Configurable command interception for Ranked-only commands.
 - Three-day `trial_vip` grace period.
 - 45 minutes of online playtime per IST day after grace; restriction is permission/group based and never kicks players.
-- LuckPerms group transitions for `trial_vip`, `pass`, and `restricted`.
+- LuckPerms group transitions for `trial_vip`, `supporter`, and `restricted`.
+- Staff punishment guard: helpers are limited to 30-minute mutes and cannot ban/kick; moderators are limited to 24-hour temporary mutes/bans and cannot permanently ban; `fairplay.admin` bypasses these caps.
 - Five-minute PvP combat lock for staff moderation commands.
 - Async Discord webhooks for reports and staff moderation audit.
 - `/howitworks` uses configurable lines and funding placeholders.
 - `/report <player> <reason>` has a per-player cooldown.
 
-Build locally with `cd plugins/FairPlayRetention && mvn clean verify`. GitHub Actions runs the same Maven verification on pushes and pull requests and uploads `FairPlayRetention.jar`.
+Build locally with `cd plugins/FairPlayRetention && mvn clean verify`. GitHub Actions runs Maven unit tests and a headless PandaSpigot 1.8.8 build 226 boot smoke test with pinned Java 17 plugin artifacts; it verifies the server SHA256 and fails on plugin load exceptions.
 
 See [docs/production-readiness.md](docs/production-readiness.md) before deploying. LuckPerms rank setup is in [configs/plugins/LuckPerms/](configs/plugins/LuckPerms/). Local Docker staging instructions are in [staging/README.md](staging/README.md); use `docker-compose.staging.yml` and `scripts/check-staging-logs.ps1` on Windows Docker Desktop.
