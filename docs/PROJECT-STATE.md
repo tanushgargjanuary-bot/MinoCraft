@@ -1,64 +1,64 @@
 # MinoCraft project state
 
 **Updated:** 2026-12-04  
-**Current work:** Phase 3 operational security and staging validation  
-**Active branch:** phase-3/operational-readiness  
-**Pull request:** [#4 — Phase 3: operational security and Docker staging E2E](https://github.com/tanushgargjanuary-bot/MinoCraft/pull/4)  
-**Latest CI:** Workflow run 47325785671 passed all three jobs on PR head 9222e823596fdf8363ae5720b5fc546aa727de45.  
-**Production status:** Not deployed. Do not merge or deploy until required authentication, backup/restore, quota, Discord failure, and owner-review gates pass.
+**Active branch:** `phase-3/operational-readiness`  
+**Pull request:** [#4 — Phase 3 operational security and Docker staging E2E](https://github.com/tanushgargjanuary-bot/MinoCraft/pull/4)  
+**Production:** Not deployed by this work.  
+**Current release decision:** Hold. Live authentication, operational recovery and owner approval gates remain incomplete.
 
-## Project purpose and runtime
+## Executive state
 
-MinoCraft is a cracked Minecraft 1.8.8/1.8.9 Indian PvP server-as-code project. The intended runtime is PandaSpigot 1.8.8 build 226, Java 17, a 2 GiB shared node, and a 30-player cap. Production is configured with online-mode=false; AuthMe is therefore the authentication boundary for player and staff identities.
+MinoCraft is a cracked-mode Minecraft 1.8.8/1.8.9 PvP server-as-code project. The current target is PandaSpigot 1.8.8 build 226, Java 17, a 2 GiB shared host, 1,300 MiB JVM heap and a 30-player cap. AuthMe is the identity boundary because `online-mode=false`.
 
-FairPlayRetention provides trial/grace access, daily ranked-play accounting in Asia/Kolkata time, LuckPerms group transitions, moderation guardrails, and Discord webhook notifications. Persistent state uses MySQL when a configured JDBC URL is supplied, otherwise embedded H2.
+The Phase 3 branch contains FairPlayRetention, pinned server/plugin dependencies, AuthMe/Discord/LuckPerms configuration fragments, CI smoke/staging workflows, encrypted backup and maintenance scripts, and operational documentation.
 
-## Current implementation
+## Latest verified automation
 
-- Pinned PandaSpigot build URL and SHA-256 verification in production/staging startup paths.
-- FairPlayRetention Java 17 Maven project with unit tests and H2/MySQL storage support.
-- GitHub Actions Maven build, PandaSpigot headless plugin-load smoke test, and Docker staging E2E.
-- AuthMe 5.6.0 override matches the tagged generated config: reusable sessions disabled, ForceSingleSession enabled, unauthenticated chat/movement blocked, registration forced, inventory protected, and tab completion denied.
-- AuthMe 5.6.0 legacy packet protections require ProtocolLib. ProtocolLib 5.4.0 is pinned by the official GitHub release asset and SHA-256 `ee2e7ab9b5386f2d103081c4d108e61b1035df2ca692b53d6e2409fb1f5caccf`; CI verifies the checksum and loads it alongside AuthMe on PandaSpigot 1.8.8 / Java 17. This establishes plugin-load compatibility, not live packet-behaviour correctness.
-- maxRegPerIp=2 is a per-source-IP cap and can affect legitimate users behind shared NAT.
-- Staff Discord linking procedure documented; owner must verify Discord account IDs before granting staff LuckPerms permissions.
-- Discord webhook sender uses a shared request-start ceiling, one in-flight request, bounded backoff, and best-effort drop-on-overload behaviour. It is not a durable audit queue.
-- Routine log maintenance preserves latest.log and never deletes backups.
-- Encrypted backup script requires an explicit stopped-state assertion, a separate filesystem, an age recipient, and sufficient backup-volume space. Temporary plaintext archive permissions are restricted by umask 077; existing timestamp collisions are rejected.
-- Backup safety test covers missing stopped-state assertion, same-filesystem and in-root destinations, encryption failure preservation, plaintext/archive permissions, archive contents, temporary-file cleanup, and retention ordering.
+Workflow [47330137866](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47330137866) completed successfully on commit `b96f2fa25ee088bf088e7bc178c562206a8ee97a`. All three jobs passed:
 
-## Verification status
+- **build:** Maven tests/package, shell syntax and encrypted-backup safety harness; artifact upload succeeded.
+- **server-smoke:** pinned PandaSpigot build and ProtocolLib checksums verified; nine configured plugin artifacts enabled; no plugin-load exceptions; clean shutdown.
+- **staging-e2e:** AuthMe 5.6.0 legacy and ProtocolLib 5.4.0 loaded; H2-backed FairPlayRetention startup, RCON readiness and LuckPerms supporter transition passed.
 
-- Workflow run 47325785671 passed all three jobs on PR head 9222e823596fdf8363ae5720b5fc546aa727de45:
-  - Maven tests and plugin packaging passed; artifact upload succeeded.
-  - Shell syntax and encrypted-backup safety harness passed.
-  - PandaSpigot 1.8.8 build 226 headless smoke passed: pinned server and ProtocolLib checksums verified, all nine configured plugin artifacts enabled, no plugin-load exceptions, and clean shutdown.
-  - Docker staging E2E passed with AuthMe, ProtocolLib, H2-backed FairPlayRetention startup, RCON readiness, and LuckPerms supporter transition.
-- The smoke test proves the configured plugin artifacts load on the pinned PandaSpigot build. It does not prove AuthMe's live pre-auth packet restrictions or real player-session behaviour.
-- Docker staging E2E does not validate AuthMe's full live pre-auth behaviour or the complete production plugin set. Review of `scripts/e2e-staging-test.sh` also confirms it does not install `configs/plugins/AuthMe/security-overrides.yml`; it downloads AuthMe and ProtocolLib and checks plugin enablement, H2, RCON, and a LuckPerms transition only.
-- The staging compose file publishes the Minecraft port, but the CI job's ephemeral runner is not a reachable two-client test environment. No live client validation has been performed.
-- No production restore drill, same-public-IP AuthMe test, full staff-account review, 5 GB quota simulation, or Discord 429/timeout test has been evidenced.
+This evidence is scoped to the exact workflow commit above. If branch head has moved, check GitHub Actions for a run on the current SHA before treating CI as current. Documentation-only commits may also trigger a fresh workflow.
 
-## Active risks and owner gates
+## Compatibility pins
 
-1. **Cracked identity:** AuthMe config and ProtocolLib dependency are pinned and load in CI, but the CI staging script does not apply the security override fragment. Effective-config verification and live pre-auth restrictions, packet protections, and session isolation still require validation with actual clients. Use `docs/authme-live-validation.md`.
-2. **Staff compromise:** staff credentials must be unique; only the owner should retain operator/admin authority. Discord link identity must be checked by account ID, not display name.
-3. **Best-effort Discord:** webhook overload/outage drops notifications. Preserve local logs and independent audit evidence; do not rely on Discord as the only staff audit record.
-4. **Backup/restore:** the script cannot independently prove the server process is stopped; the operator's SERVER_STOPPED=true assertion must only be set after a confirmed clean stop. Private age identity must remain off-node. A real decrypt-and-restore drill is mandatory.
-5. **Disk quota:** verify behaviour with a nearly full 5 GB node and ensure the backup destination is genuinely separate/off-node.
-6. **Staging fidelity:** staging must use the exact production plugin JARs and private configuration. Current smoke/staging validation is not proof that every production plugin and secret-backed integration is correctly configured.
+- PandaSpigot 1.8.8 build 226, SHA-256 `ac73146b275230cbd0612ef0f3d6b40333abd3182beae457cad5321efff6359b`.
+- AuthMeReloaded 5.6.0 legacy.
+- ProtocolLib 5.4.0 official release asset, SHA-256 `ee2e7ab9b5386f2d103081c4d108e61b1035df2ca692b53d6e2409fb1f5caccf`.
+- LuckPerms Bukkit 5.4.145.
+- Other plugin candidates are listed in README and per-plugin notes; full production-stack artifact checksums and compatibility remain release gates.
 
-## Next actions
+## Important implementation facts
 
-1. Apply the AuthMe override to the generated 5.6.0 config on a reachable staging server, verify effective values, and run `docs/authme-live-validation.md` with two clients behind the same public IP.
-2. Run two clients behind the same public IP to test session isolation and registration cap side effects.
-3. Validate staff role assignment and punishment limits with actual configured command aliases.
-4. Execute an encrypted backup and isolated decrypt/restore drill using an off-node volume.
-5. Exercise Discord 429, 5xx, timeout, and malformed response behaviour.
-6. Simulate low disk space and confirm no last-known-good backup is deleted on backup failure.
-7. Obtain owner review of AuthMe, LuckPerms, Discord, secrets, and recovery settings.
-8. Only then consider merging PR #4. Production deployment requires a separate explicit owner decision.
+- AuthMe override is a fragment to merge into the generated 5.6.0 config. Reusable sessions are disabled, ForceSingleSession enabled, unauthenticated chat/movement blocked, registration forced, inventory protected and tab completion denied.
+- AuthMe 5.6.0 legacy inventory/tab-completion packet protections require ProtocolLib, not PacketEvents.
+- `maxRegPerIp=2` is a per-source-IP cap and can block shared-NAT users.
+- FairPlayRetention defaults to persistent H2; a nonblank MySQL URL is used when configured, and connection failure does not silently fall back.
+- Discord webhook dispatch is asynchronous, rate-limited and best-effort. Messages may be dropped under backpressure/outage; it is not a durable audit queue.
+- Backup script requires an operator-supplied `SERVER_STOPPED=true`, a separate filesystem and age recipient. Private age identity stays off-node.
+- Routine cron preserves `latest.log` and does not prune backups.
+- FAWE legacy is setup-only, not part of the production plugin runtime.
 
-## Source-of-truth notes
+## Unverified / blocking gates
 
-Source code, tests, workflow configuration, current Git state, live CI, and deployed configuration take precedence over this summary. A checklist item or documentation statement is not evidence that a test has passed.
+1. Effective AuthMe override applied and verified on reachable staging.
+2. Live pre-auth movement/chat/commands/tab-completion/inventory/container tests.
+3. Two-client same-public-IP session isolation and registration-cap side-effect test.
+4. Full intended production plugin/config set staged together.
+5. Discord 429/5xx/timeout/invalid-response failure drill.
+6. Nearly-full 5 GB disk and backup-volume failure drill.
+7. Real age-encrypted off-node backup and isolated decrypt/restore.
+8. Owner review of AuthMe staff accounts, Discord IDs, LuckPerms, operator list, RCON, secrets and recovery.
+9. 5/15/30 player load test and client compatibility matrix.
+
+CI success is not evidence for these items. See [production-readiness.md](production-readiness.md) and [authme-live-validation.md](authme-live-validation.md).
+
+## Current next-agent instruction
+
+The owner is pausing active implementation and wants the repository left coherent for another agent. Do not start production operations. First re-check the branch head, PR status and CI; then follow [AGENT-HANDOFF.md](AGENT-HANDOFF.md). If no staging host/two clients are available, report the live AuthMe gate as blocked rather than substituting a config inspection or plugin-load test.
+
+## Source of truth
+
+Current source/config/scripts/tests and GitHub workflow evidence take precedence over this summary. Record any change in [WORKLOG.md](WORKLOG.md). A doc or checklist statement is not itself proof of runtime behaviour.
