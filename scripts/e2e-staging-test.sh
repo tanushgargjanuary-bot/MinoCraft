@@ -7,12 +7,17 @@ COMPOSE=(docker compose -f docker-compose.staging.yml)
 CONTAINER="minocraft-staging"
 ARTIFACT="${FAIRPLAY_JAR:-$ROOT/artifacts/FairPlayRetention.jar}"
 LUCKPERMS_URL="https://cdn.modrinth.com/data/Vebnzrzj/versions/cfNN7sys/LuckPerms-Bukkit-5.4.145.jar"
-PLUGIN_DIR="$ROOT/staging/plugins"
-LOG_FILE="$ROOT/staging/server/logs/latest.log"
+WORK="$(mktemp -d)"
+PLUGIN_DIR="$WORK/plugins"
+SERVER_DIR="$WORK/server"
+LOG_FILE="$SERVER_DIR/logs/latest.log"
+export STAGING_PLUGINS_DIR="$PLUGIN_DIR"
+export STAGING_SERVER_DIR="$SERVER_DIR"
 
 cleanup() {
   local status=$?
   "${COMPOSE[@]}" down --remove-orphans >/dev/null 2>&1 || true
+  rm -rf "$WORK"
   exit "$status"
 }
 trap cleanup EXIT INT TERM
@@ -23,14 +28,13 @@ bash -n scripts/production-start.sh scripts/cron-maintenance.sh scripts/e2e-stag
 docker compose -f docker-compose.staging.yml config -q
 [[ -s "$ARTIFACT" ]] || { echo "Missing FairPlayRetention artifact: $ARTIFACT" >&2; exit 1; }
 
-mkdir -p "$PLUGIN_DIR"
+mkdir -p "$PLUGIN_DIR" "$SERVER_DIR"
 cp "$ARTIFACT" "$PLUGIN_DIR/FairPlayRetention.jar"
 if [[ ! -s "$PLUGIN_DIR/LuckPerms.jar" ]]; then
   curl --fail --location --retry 3 --retry-delay 2 --silent --show-error \
     "$LUCKPERMS_URL" --output "$PLUGIN_DIR/LuckPerms.jar"
 fi
 
-mkdir -p "$ROOT/staging/server"
 rm -f "$LOG_FILE"
 "${COMPOSE[@]}" down --remove-orphans >/dev/null 2>&1 || true
 echo "Starting pinned PandaSpigot staging container..."
@@ -64,7 +68,8 @@ if ! docker exec "$CONTAINER" tail -n 300 /data/logs/latest.log | grep -Fq "Fair
   exit 1
 fi
 
-echo "Server ready with H2; granting 30-day pass to DummyPlayer through RCON..."
+echo "Server ready with H2; creating the test group and granting DummyPlayer..."
+docker exec "$CONTAINER" rcon-cli "/lp creategroup supporter"
 docker exec "$CONTAINER" rcon-cli "/fp grant DummyPlayer 30"
 
 # /fp grant persists the pass and asynchronously updates LuckPerms. Poll briefly
