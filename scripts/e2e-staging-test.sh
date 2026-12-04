@@ -9,7 +9,7 @@ ARTIFACT="${FAIRPLAY_JAR:-$ROOT/artifacts/FairPlayRetention.jar}"
 LUCKPERMS_URL="https://cdn.modrinth.com/data/Vebnzrzj/versions/cfNN7sys/LuckPerms-Bukkit-5.4.145.jar"
 AUTHME_URL="https://github.com/AuthMe/AuthMeReloaded/releases/download/5.6.0/AuthMe-5.6.0-legacy.jar"
 PROTOCOLLIB_URL="https://github.com/dmulloy2/ProtocolLib/releases/download/5.4.0/ProtocolLib.jar"
-PROTOCOLLIB_SHA256="ee2e7ab9b5386f2d103081c4d108e61b1035df2ca692b53d6e2409fb1f5cacc"
+PROTOCOLLIB_SHA256="ee2e7ab9b5386f2d103081c4d108e61b1035df2ca692b53d6e2409fb1f5caccf"
 WORK="$(mktemp -d)"
 PLUGIN_DIR="$WORK/plugins"
 SERVER_DIR="$WORK/server"
@@ -59,8 +59,7 @@ curl --fail --location --retry 3 --retry-delay 2 --silent --show-error \
   "$AUTHME_URL" --output "$PLUGIN_DIR/AuthMe.jar"
 curl --fail --location --retry 3 --retry-delay 2 --silent --show-error \
   "$PROTOCOLLIB_URL" --output "$PLUGIN_DIR/ProtocolLib.jar"
-echo "Downloaded ProtocolLib artifact SHA256:"
-sha256sum "$PLUGIN_DIR/ProtocolLib.jar"
+echo "$PROTOCOLLIB_SHA256  $PLUGIN_DIR/ProtocolLib.jar" | sha256sum --check -
 
 rm -f "$LOG_FILE"
 "${COMPOSE[@]}" down --remove-orphans >/dev/null 2>&1 || true
