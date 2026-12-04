@@ -53,8 +53,10 @@ Do not grant these nodes to `default` or `restricted`. Daily free players are al
 
 ## Phase 3 secrets and webhook controls
 
-Copy `configs/plugins/FairPlayRetention/secrets.example.yml` to the live plugin data directory as
-`plugins/FairPlayRetention/secrets.yml` and restrict access (for example, chmod 600). The plugin
+Copy `configs/plugins/FairPlayRetention/secrets.example.yml` to
+`configs/plugins/FairPlayRetention/secrets.yml` (the repository-root path) or to the live plugin
+data directory as `plugins/FairPlayRetention/secrets.yml`; the repository-root file takes priority.
+Restrict access (for example, chmod 600). The plugin
 reads `mysql-url`, `mysql-username`, `mysql-password`, `discord-owner-webhook`, and
 `discord-staff-webhook` from this file. Missing secrets.yml or a blank mysql-url uses persistent
 H2. A nonblank but unreachable MySQL URL fails startup rather than silently switching databases.
