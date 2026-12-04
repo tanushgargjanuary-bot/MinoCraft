@@ -6,6 +6,7 @@ lp creategroup helper
 lp creategroup mod
 lp group default setweight 1
 lp group restricted setweight 5
+lp group restricted parent add default
 lp group trial_vip setweight 20
 lp group supporter setweight 30
 lp group helper setweight 50
