@@ -1,9 +1,56 @@
-# Local staging
+# Local Docker staging
 
-1. Place exact, checksum-verified production plugin JARs in staging/plugins (at minimum LuckPerms and FairPlayRetention; add every live plugin).
-2. Copy matching server configuration into staging/server as needed.
-3. Run docker compose -f docker-compose.staging.yml up -d.
-4. Run ./scripts/check-staging-logs.ps1 in PowerShell.
-5. Stop with docker compose -f docker-compose.staging.yml down.
+This stack is for disposable local/CI testing, not production hosting. It uses PandaSpigot 1.8.8 build 226 from the fixed build URL in `docker-compose.staging.yml`; the CI scripts separately verify the downloaded server checksum. It is not a floating latest-build endpoint.
 
-The compose file uses the PandaSpigot 1.8.8 latest-build endpoint, not an immutable artifact. Hash the downloaded server JAR and replace the URL with a pinned internal artifact before treating staging as reproducible. An empty plugin mount only proves server startup, not production plugin compatibility. Full-stack verification requires exact plugin JARs to be present.
+## Prerequisites
+
+- Docker Engine and Docker Compose v2.
+- Java 17 and Maven if building FairPlayRetention locally.
+- Enough local disk and memory for a disposable server.
+- Do not point these commands at production volumes or containers.
+
+## Run the scripted staging E2E
+
+From repository root:
+
+```bash
+cd plugins/FairPlayRetention
+mvn --batch-mode --no-transfer-progress clean verify
+cd ../..
+FAIRPLAY_JAR=plugins/FairPlayRetention/target/FairPlayRetention.jar \
+  bash scripts/e2e-staging-test.sh
+```
+
+The script downloads AuthMe 5.6.0 legacy, ProtocolLib 5.4.0, and LuckPerms 5.4.145; verifies ProtocolLib's SHA-256; starts a disposable PandaSpigot container; checks AuthMe/ProtocolLib enablement, H2 startup, RCON readiness and a LuckPerms supporter transition; and removes its temporary container/files on exit.
+
+RCON is container-internal in the compose file and should not be published to the host. The script has a disposable fallback RCON password for local CI only. Do not reuse it on a hosted environment.
+
+## What this test does not prove
+
+- It does not merge `configs/plugins/AuthMe/security-overrides.yml` into AuthMe's generated config.
+- It does not connect a Minecraft client.
+- It does not test pre-auth packet restrictions, inventory access, tab completion, session hijacking or shared-public-IP behaviour.
+- It does not install every plugin intended for production.
+- It does not prove production database, secrets, Discord or backup configuration.
+- It does not prove 30-player performance.
+
+Use [docs/authme-live-validation.md](../docs/authme-live-validation.md) on a reachable isolated staging server with two disposable clients for AuthMe validation.
+
+## Manual local stack
+
+For exploratory manual testing, create isolated directories and provide private environment variables:
+
+```bash
+export STAGING_SERVER_DIR="$PWD/staging/server"
+export STAGING_PLUGINS_DIR="$PWD/staging/plugins"
+export STAGING_UID="$(id -u)"
+export STAGING_GID="$(id -g)"
+export STAGING_RCON_PASSWORD="$(openssl rand -hex 24)"
+docker compose -f docker-compose.staging.yml up -d
+docker compose -f docker-compose.staging.yml logs -f
+docker compose -f docker-compose.staging.yml down --remove-orphans
+```
+
+Place only test plugin JARs in the staging plugin directory. The compose file mounts this directory as `/data/plugins`. Do not place real production secrets or player data in local staging.
+
+On Windows PowerShell, `scripts/check-staging-logs.ps1` waits for the server ready marker and scans container logs for common plugin load errors. It is a coarse smoke check, not a complete plugin or security test.
