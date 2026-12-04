@@ -56,7 +56,13 @@ if [[ "$ready" -ne 1 ]]; then
   exit 1
 fi
 
-echo "Server ready; granting 30-day pass to DummyPlayer through RCON..."
+if ! docker exec "$CONTAINER" tail -n 300 /data/logs/latest.log | grep -Fq "FairPlayRetention enabled. Storage: embedded H2"; then
+  echo "FAIL: FairPlayRetention did not confirm embedded H2 startup." >&2
+  docker exec "$CONTAINER" tail -n 160 /data/logs/latest.log >&2 || true
+  exit 1
+fi
+
+echo "Server ready with H2; granting 30-day pass to DummyPlayer through RCON..."
 docker exec "$CONTAINER" rcon-cli "/fp grant DummyPlayer 30"
 
 # /fp grant persists the pass and asynchronously updates LuckPerms. Poll briefly
