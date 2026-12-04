@@ -147,7 +147,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
             UUID id = player.getUniqueId();
             long previousMillis = lastAccountingMillis.getOrDefault(id, now);
             lastAccountingMillis.put(id, now);
-            long elapsedSeconds = Math.max(0L, (now - previousMillis) / 1000L);
+            long elapsedSeconds = eligibleSeconds(before, previousMillis, now);
             Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
                 try {
                     PlayerState before = store.loadOrCreate(id, now, today);
@@ -175,6 +175,12 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         }
     }
 
+    private long eligibleSeconds(PlayerState state, long fromMillis, long toMillis) {
+        long eligibleFrom = Math.max(fromMillis, state.firstJoinMillis() + graceMillis);
+        if (state.passExpiryMillis() > eligibleFrom) eligibleFrom = state.passExpiryMillis();
+        return Math.max(0L, (toMillis - eligibleFrom) / 1000L);
+    }
+
     private void addSecondsAcrossIstMidnight(UUID id, long fromMillis, long toMillis, long elapsedSeconds) throws SQLException {
         LocalDate fromDay = java.time.Instant.ofEpochMilli(fromMillis).atZone(IndiaClock.ZONE).toLocalDate();
         LocalDate toDay = java.time.Instant.ofEpochMilli(toMillis).atZone(IndiaClock.ZONE).toLocalDate();
@@ -196,7 +202,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         long now = indiaClock.millis();
         notifiedLimit.remove(id);
         if (previous == null || state == null || state.inGrace(now, graceMillis) || state.hasPass(now)) return;
-        long elapsed = Math.max(0L, (now - previous) / 1000L);
+        long elapsed = eligibleSeconds(state, previous, now);
         if (elapsed > 0) Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
             try { addSecondsAcrossIstMidnight(id, previous, now, elapsed); }
             catch (SQLException ex) { getLogger().log(Level.WARNING, "Could not persist final playtime for " + id, ex); }
