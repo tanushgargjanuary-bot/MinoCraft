@@ -28,11 +28,16 @@ storage:
 
 combat:
   lock-seconds: 300
+  # Include all supported punishment roots so allowed attempts are audited and
+  # checked against the combat lock. Verify aliases against the installed plugin.
   moderation-commands:
-    - freeze
+    - ban
+    - tempban
     - mute
+    - tempmute
     - warn
     - kick
+    - freeze
 
 discord:
   owner-webhook-env: FAIRPLAY_OWNER_WEBHOOK
