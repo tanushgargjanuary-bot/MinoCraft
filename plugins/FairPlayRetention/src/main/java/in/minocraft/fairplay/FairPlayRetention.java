@@ -364,6 +364,11 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
     }
 
     private void sendWebhook(String target, String message) {
+        // Record the audit event locally before best-effort Discord delivery. Strip control
+        // characters so player-supplied text cannot forge additional log lines.
+        String auditMessage = message == null ? "" : message.replaceAll("[\\p{Cntrl}]", " ");
+        getLogger().info("[AUDIT][" + target + "] " + auditMessage);
+
         String url = "FAIRPLAY_OWNER_WEBHOOK".equals(target) ? ownerWebhookUrl : staffWebhookUrl;
         if (url == null || url.isBlank() || http == null) return;
 
@@ -479,7 +484,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
             lastReportAt.put(player.getUniqueId(), now);
             sendWebhook("FAIRPLAY_OWNER_WEBHOOK", "Player report from " + player.getName()
                     + " against " + target + ": " + reason);
-            player.sendMessage(ChatColor.GREEN + "Report sent to the staff team.");
+            player.sendMessage(ChatColor.GREEN + "Report processed. Discord delivery is best-effort; contact staff directly if urgent.");
             return true;
         }
         return false;
