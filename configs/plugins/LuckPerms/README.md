@@ -11,7 +11,7 @@ Run commands in setup-commands.txt from server console after LuckPerms first sta
 - restricted: assigned after daily allowance is exhausted. Unranked FFA remains available; ranked, rematch and spectate are gated.
 - supporter: granted by /fp grant <player> <days>; full QoL, priority queue and cosmetic effects only.
 - helper: support/moderation permissions with explicit denials for ban, kick, LuckPerms administration and operator commands.
-- mod: helper permissions plus kick, freeze and temporary ban capability. A 24-hour maximum temp-ban duration must also be configured in the punishment plugin; LuckPerms cannot impose duration ceilings. Likewise, set the punishment plugin's maximum mute duration to 30 minutes for helpers; the permission node alone cannot enforce a duration cap.
+- mod: helper permissions plus kick, freeze and temporary ban capability. FairPlayRetention enforces helper mute/tempmute limits of 30 minutes and moderator tempmute/tempban limits of 24 hours, and blocks helper ban/tempban/kick plus moderator permanent /ban. The guard expects the duration as the third whitespace-delimited token (`/<command> <player> <duration> ...`), supporting values such as `30m`, `1800s`, `24h`, `86400s`, and compound forms. Keep punishment command aliases mapped to `mute`, `tempmute`, `tempban`, `ban`, and `kick`; custom command syntaxes that put the duration elsewhere are not covered.
 
 ## Operational notes
 
