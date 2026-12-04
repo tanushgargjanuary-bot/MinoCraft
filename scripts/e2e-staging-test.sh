@@ -7,6 +7,9 @@ COMPOSE=(docker compose -f docker-compose.staging.yml)
 CONTAINER="minocraft-staging"
 ARTIFACT="${FAIRPLAY_JAR:-$ROOT/artifacts/FairPlayRetention.jar}"
 LUCKPERMS_URL="https://cdn.modrinth.com/data/Vebnzrzj/versions/cfNN7sys/LuckPerms-Bukkit-5.4.145.jar"
+AUTHME_URL="https://github.com/AuthMe/AuthMeReloaded/releases/download/5.6.0/AuthMe-5.6.0-legacy.jar"
+PROTOCOLLIB_URL="https://github.com/dmulloy2/ProtocolLib/releases/download/5.4.0/ProtocolLib.jar"
+PROTOCOLLIB_SHA256="ee2e7ab9b5386f2d103081c4d108e61b1035df2ca692b53d6e2409fb1f5cacc"
 WORK="$(mktemp -d)"
 PLUGIN_DIR="$WORK/plugins"
 SERVER_DIR="$WORK/server"
@@ -52,11 +55,15 @@ if [[ ! -s "$PLUGIN_DIR/LuckPerms.jar" ]]; then
   curl --fail --location --retry 3 --retry-delay 2 --silent --show-error \
     "$LUCKPERMS_URL" --output "$PLUGIN_DIR/LuckPerms.jar"
 fi
+curl --fail --location --retry 3 --retry-delay 2 --silent --show-error \
+  "$AUTHME_URL" --output "$PLUGIN_DIR/AuthMe.jar"
+curl --fail --location --retry 3 --retry-delay 2 --silent --show-error \
+  "$PROTOCOLLIB_URL" --output "$PLUGIN_DIR/ProtocolLib.jar"
+echo "$PROTOCOLLIB_SHA256  $PLUGIN_DIR/ProtocolLib.jar" | sha256sum --check -
 
 rm -f "$LOG_FILE"
 "${COMPOSE[@]}" down --remove-orphans >/dev/null 2>&1 || true
 echo "Starting pinned PandaSpigot staging container..."
-# The 120-second deadline includes image pull/container creation as well as server boot.
 started=$SECONDS
 timeout 120s "${COMPOSE[@]}" up -d
 
@@ -87,8 +94,15 @@ if ! docker exec "$CONTAINER" tail -n 300 /data/logs/latest.log | grep -Fq "Fair
   docker exec "$CONTAINER" tail -n 160 /data/logs/latest.log >&2 || true
   exit 1
 fi
+for plugin in ProtocolLib AuthMe; do
+  if ! docker exec "$CONTAINER" tail -n 400 /data/logs/latest.log | grep -Eiq "Enabling ${plugin}([[:space:]v]|$)"; then
+    echo "FAIL: ${plugin} did not enable on PandaSpigot staging." >&2
+    docker exec "$CONTAINER" tail -n 160 /data/logs/latest.log >&2 || true
+    exit 1
+  fi
+done
 
-echo "Server ready with H2; waiting for the RCON listener..."
+echo "Server ready with H2, AuthMe 5.6.0 and ProtocolLib 5.4.0; waiting for the RCON listener..."
 if ! rcon_command "list" 8 >/dev/null; then
   echo "FAIL: RCON did not become ready after the server reached Done." >&2
   docker exec "$CONTAINER" tail -n 160 /data/logs/latest.log >&2 || true
@@ -96,23 +110,17 @@ if ! rcon_command "list" 8 >/dev/null; then
 fi
 
 echo "RCON ready; creating the test group and granting DummyPlayer..."
-# RCON executes server-console command syntax; omit the leading slash used in player chat.
 rcon_command "lp creategroup supporter" 5
 rcon_command "fp grant DummyPlayer 30" 5
 
-# /fp grant persists the pass and asynchronously updates LuckPerms. Poll briefly
-# for that async transition rather than racing the command response.
 passed=0
 transition_deadline=$((SECONDS + 30))
 while (( SECONDS < transition_deadline )); do
-  # Run the requested LuckPerms info query over RCON. Some builds do not return
-  # LuckPerms' asynchronous formatted response in the one-shot RCON packet.
   output="$(rcon_command "lp user DummyPlayer info" 2 2>&1 || true)"
   if (( SECONDS < transition_deadline )) && printf '%s\n' "$output" | grep -Eiq 'supporter'; then
     passed=1
     break
   fi
-  # The plugin completion marker is emitted only after saveUser persists the supporter node.
   if (( SECONDS < transition_deadline )) &&
      docker exec "$CONTAINER" tail -n 300 /data/logs/latest.log |
        grep -Fq "LuckPerms supporter group node saved for DummyPlayer"; then
@@ -128,4 +136,4 @@ if [[ "$passed" -ne 1 ]]; then
   exit 1
 fi
 
-echo "PASS: H2-backed grant command completed and LuckPerms reports DummyPlayer in supporter."
+echo "PASS: AuthMe and ProtocolLib loaded; H2-backed grant command completed and LuckPerms reports DummyPlayer in supporter."
