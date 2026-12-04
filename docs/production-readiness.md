@@ -20,3 +20,22 @@
 - [ ] Load test 5, 15 and 30 players; record TPS, MSPT, heap and RSS.
 - [ ] Test backup/restore before database maintenance.
 - [ ] Confirm container memory exceeds the 1300 MiB heap plus JVM/native overhead.
+
+## Phase 3: operational security
+
+- [ ] Merge AuthMe overrides into the generated 5.6.0 config; confirm reusable sessions are disabled and inventory is protected before login.
+- [ ] Verify unauthenticated players cannot move, chat, execute commands, pick up items, open inventories or interact with containers.
+- [ ] Test two clients behind the same public IP; confirm a second client cannot inherit an authenticated session.
+- [ ] Confirm AuthMe registration throttles and max registrations per IP behave as expected on the exact release.
+- [ ] Verify staff Discord accounts are linked and owner-verified before LuckPerms staff nodes are granted.
+- [ ] Keep only the owner as operator; grant helpers/moderators least-privilege LuckPerms nodes and test punishment caps with real command aliases.
+- [ ] Verify staff accounts use unique high-entropy AuthMe passwords, no shared credentials, and an out-of-band recovery procedure.
+- [ ] Confirm Discord console forwarding excludes INFO/WARN and join/leave noise; test HTTP 429, 5xx, timeout and invalid webhook behavior.
+- [ ] Verify Discord reports and audit events are intentionally dropped during backoff rather than retried in a burst; staff know that delivery is best-effort.
+- [ ] Configure a separate off-node backup volume and an AGE recipient; keep the age identity/private key outside the game node.
+- [ ] Stop the server cleanly before running `scripts/backup-encrypted.sh`; verify the archive can be decrypted and restored in an isolated staging directory.
+- [ ] Confirm routine cron never deletes backups; retention runs only after a new encrypted backup is published.
+- [ ] Test the 5 GB quota with a nearly full disk; verify backup preflight fails safely and does not delete the last known-good backup.
+- [ ] Confirm logs rotate while preserving `latest.log`; monitor disk use and alert before the node reaches its hard quota.
+- [ ] Verify staging RCON password is generated privately and is not the compose default; never expose RCON publicly.
+- [ ] Confirm staging uses the pinned PandaSpigot build and exact production plugin JARs; empty-plugin boot is not a production compatibility test.
