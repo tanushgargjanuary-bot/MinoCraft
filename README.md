@@ -19,6 +19,10 @@ Server-as-code for an Indian Minecraft 1.8.8/1.8.9 cracked PvP server.
 - FairPlayRetention: HikariCP + MySQL when all credentials are supplied; persistent embedded H2 otherwise
 - Daily reset: 00:00 Asia/Kolkata
 
+## Production plugin set
+
+Live production should contain only the gameplay/runtime plugins listed below and FairPlayRetention. FastAsyncWorldEdit (FAWE) is **setup-only**: do not keep it in the live production plugins directory on the 2 GiB host. Build/enable the pinned legacy FAWE fork in a separate build/staging environment to prepare maps, then remove it before production startup.
+
 ## Pinned server and plugin candidates
 
 These are version-pinned upstream sources/download pages for the intended 1.8.8 + Java 17 stack. Compatibility is not inferred from the version number alone: the production-readiness matrix must be run on the exact PandaSpigot build before deployment.
@@ -35,7 +39,7 @@ These are version-pinned upstream sources/download pages for the intended 1.8.8 
 | spark | 1.10.119 | [Spigot version history](https://www.spigotmc.org/resources/spark.57242/history) |
 | FastAsyncWorldEdit | Legacy 1.8.8 fork, source commit `d4fd5a1fec09e8a74e82f9193ec56346d6cb9a72` | [Pinned legacy source](https://github.com/RefineDevelopment/FastAsyncWorldEdit-Legacy/tree/d4fd5a1fec09e8a74e82f9193ec56346d6cb9a72) |
 
-**FAWE note:** the modern upstream FAWE releases target newer Minecraft versions; do not install current FAWE 2.x on 1.8.8. The legacy fork above is source-pinned and must be built with its Gradle wrapper. It has no published immutable release artifact at the pinned source revision.
+**FAWE setup-only note:** modern upstream FAWE releases target newer Minecraft versions; do not install current FAWE 2.x on 1.8.8. The legacy fork above is source-pinned and must be built with its Gradle wrapper. It has no published immutable release artifact at the pinned source revision. Use it only in a separate map-building environment, then remove it before deploying the lean live plugins directory.
 
 **PandaSpigot note:** the official download endpoint selects the latest build for the fixed 1.8.8 game line. It is not an immutable binary URL. The source commit is pinned above; record the downloaded build hash in the deployment manifest.
 
@@ -53,4 +57,4 @@ These are version-pinned upstream sources/download pages for the intended 1.8.8 
 
 Build locally with `cd plugins/FairPlayRetention && mvn clean verify`. GitHub Actions runs the same Maven verification on pushes and pull requests and uploads `FairPlayRetention.jar`.
 
-See [docs/production-readiness.md](docs/production-readiness.md) before deploying.
+See [docs/production-readiness.md](docs/production-readiness.md) before deploying. LuckPerms rank setup is in [configs/plugins/LuckPerms/](configs/plugins/LuckPerms/). Local Docker staging instructions are in [staging/README.md](staging/README.md); use `docker-compose.staging.yml` and `scripts/check-staging-logs.ps1` on Windows Docker Desktop.
