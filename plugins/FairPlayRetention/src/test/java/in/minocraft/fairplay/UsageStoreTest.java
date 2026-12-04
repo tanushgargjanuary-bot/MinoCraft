@@ -15,7 +15,7 @@ class UsageStoreTest {
     @Test void embeddedH2PersistsPlayerAndDailyCountersAcrossRestart() throws Exception {
         UUID player = UUID.randomUUID();
         LocalDate day = LocalDate.of(2026, 12, 4);
-        try (UsageStore first = UsageStore.open(temp, "", 3306, "", "", "", "")) {
+        try (UsageStore first = UsageStore.open(temp, "data/fairplay-retention", "", 3306, "", "", "", "")) {
             PlayerState created = first.loadOrCreate(player, 1_800_000_000_000L, day);
             assertEquals(1_800_000_000_000L, created.firstJoinMillis());
             first.addDailySeconds(player, day, 600);
