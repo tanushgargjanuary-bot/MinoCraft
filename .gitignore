@@ -13,3 +13,7 @@ plugins/*/userdata/
 *.env
 secrets/
 **/credentials.yml
+
+# Live plugin secrets (example templates remain tracked)
+configs/plugins/FairPlayRetention/secrets.yml
+**/FairPlayRetention/secrets.yml
