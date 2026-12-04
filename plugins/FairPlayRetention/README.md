@@ -50,3 +50,17 @@ Do not grant these nodes to `default` or `restricted`. Daily free players are al
 - The pass API is an integration point, not a payment processor. A trusted payment provider/admin integration must call it after payment verification.
 - The funding meter reads configured current/target values; an external donation/payment system must update config if the value should change automatically.
 - The command event only intercepts player-issued commands; console-issued moderation commands are not blocked by player combat lockout.
+
+## Phase 3 secrets and webhook controls
+
+Copy `configs/plugins/FairPlayRetention/secrets.example.yml` to the live plugin data directory as
+`plugins/FairPlayRetention/secrets.yml` and restrict access (for example, chmod 600). The plugin
+reads `mysql-url`, `mysql-username`, `mysql-password`, `discord-owner-webhook`, and
+`discord-staff-webhook` from this file. Missing secrets.yml or a blank mysql-url uses persistent
+H2. A nonblank but unreachable MySQL URL fails startup rather than silently switching databases.
+The legacy FAIRPLAY_OWNER_WEBHOOK and FAIRPLAY_STAFF_WEBHOOK environment variables remain webhook
+fallbacks. Never commit the real secrets.yml.
+
+Webhook dispatch has a global four-request-starts-per-second ceiling. Messages that arrive while
+the limiter is busy or during error backoff are dropped, not queued. Non-2xx responses trigger
+bounded exponential backoff (numeric Retry-After is honored); transport failures also back off.
