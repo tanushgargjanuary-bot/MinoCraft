@@ -5,6 +5,7 @@ import com.zaxxer.hikari.HikariDataSource;
 
 import java.io.Closeable;
 import java.nio.file.Path;
+import java.nio.file.Files;
 import java.sql.*;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -35,6 +36,7 @@ final class UsageStore implements Closeable {
         } else {
             Path configured = Path.of(h2File == null || h2File.isBlank() ? "data/fairplay-retention" : h2File);
             if (!configured.isAbsolute()) configured = dataFolder.resolve(configured);
+            if (configured.getParent() != null) Files.createDirectories(configured.getParent());
             String file = configured.toAbsolutePath().toString().replace("\\", "/");
             cfg.setJdbcUrl("jdbc:h2:file:" + file + ";DB_CLOSE_ON_EXIT=FALSE;AUTO_SERVER=TRUE");
             cfg.setDriverClassName("org.h2.Driver");
