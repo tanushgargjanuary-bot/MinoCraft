@@ -1,0 +1,418 @@
+package in.minocraft.fairplay;
+
+import net.luckperms.api.LuckPerms;
+import net.luckperms.api.LuckPermsProvider;
+import net.luckperms.api.node.Node;
+import net.luckperms.api.model.user.User;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.server.ServerCommandEvent;
+import org.bukkit.entity.Projectile;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.logging.Level;
+
+public final class FairPlayRetention extends JavaPlugin implements Listener {
+    private static final long MINUTE_SECONDS = 60L;
+    private final IndiaClock indiaClock = new IndiaClock();
+    private final Map<UUID, Long> lastReportAt = new ConcurrentHashMap<>();
+    private CombatLockout combatLockout;
+    private final Map<UUID, PlayerState> stateCache = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastAccountingMillis = new ConcurrentHashMap<>();
+    private final Set<UUID> notifiedLimit = ConcurrentHashMap.newKeySet();
+    private LuckPerms luckPerms;
+    private UsageStore store;
+    private HttpClient http;
+    private long graceMillis;
+    private long dailyLimitSeconds;
+        private long reportCooldownMillis;
+    private String trialGroup, restrictedGroup, passGroup;
+    private String bypassPermission;
+    private List<String> gatedCommands, moderationCommands;
+    private List<String> gatedPermissions;
+    private String ownerWebhookEnv, staffWebhookEnv;
+    private int taskId = -1;
+
+    @Override public void onEnable() {
+        saveDefaultConfig();
+        reloadConfig();
+        graceMillis = Math.max(0, getConfig().getLong("grace-days", 3)) * 86_400_000L;
+        dailyLimitSeconds = Math.max(1, getConfig().getLong("daily-free-minutes", 45)) * MINUTE_SECONDS;
+                combatLockout = new CombatLockout(Math.max(1, getConfig().getLong("combat.lock-seconds", 300)));
+        reportCooldownMillis = Math.max(1, getConfig().getLong("discord.report-cooldown-seconds", 60)) * 1000L;
+        trialGroup = getConfig().getString("trial-group", "trial_vip");
+        restrictedGroup = getConfig().getString("restricted-group", "restricted");
+        passGroup = getConfig().getString("pass-group", "pass");
+        bypassPermission = getConfig().getString("bypass-permission", "fairplayretention.bypass");
+        gatedCommands = normalizedList(getConfig().getStringList("gated-commands"));
+        moderationCommands = normalizedList(getConfig().getStringList("combat.moderation-commands"));
+        gatedPermissions = getConfig().getStringList("gated-permissions");
+        ownerWebhookEnv = getConfig().getString("discord.owner-webhook-env", "FAIRPLAY_OWNER_WEBHOOK");
+        staffWebhookEnv = getConfig().getString("discord.staff-webhook-env", "FAIRPLAY_STAFF_WEBHOOK");
+
+        try {
+            luckPerms = LuckPermsProvider.get();
+        } catch (IllegalStateException ex) {
+            getLogger().severe("LuckPerms API unavailable; FairPlayRetention is disabling.");
+            Bukkit.getPluginManager().disablePlugin(this);
+            return;
+        }
+
+        try {
+            String base = "storage.mysql.";
+            store = UsageStore.open(getDataFolder().toPath(),
+                    getConfig().getString("storage.h2-file", "data/fairplay-retention"),
+                    getConfig().getString(base + "host", ""),
+                    getConfig().getInt(base + "port", 3306),
+                    getConfig().getString(base + "database", ""),
+                    getConfig().getString(base + "username", ""),
+                    getConfig().getString(base + "password", ""),
+                    getConfig().getString(base + "parameters", ""));
+        } catch (Exception ex) {
+            getLogger().log(Level.SEVERE, "Could not initialize MySQL or embedded H2 storage.", ex);
+            Bukkit.getPluginManager().disablePlugin(this);
+            return;
+        }
+
+        http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+        Bukkit.getPluginManager().registerEvents(this, this);
+        taskId = Bukkit.getScheduler().scheduleSyncRepeatingTask(this, this::tickOnlinePlayers, 1200L, 1200L);
+        getLogger().info("FairPlayRetention enabled. Storage: "
+                + (getConfig().getString("storage.mysql.host", "").isBlank() ? "embedded H2" : "MySQL")
+                + "; timezone: Asia/Kolkata.");
+    }
+
+    private List<String> normalizedList(List<String> source) {
+        List<String> result = new ArrayList<>();
+        for (String item : source) {
+            String value = item.trim().toLowerCase(Locale.ROOT);
+            while (value.startsWith("/")) value = value.substring(1);
+            if (!value.isBlank()) result.add(value);
+        }
+        return Collections.unmodifiableList(result);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
+            try {
+                LocalDate today = indiaClock.today();
+                long joinedAt = indiaClock.millis();
+                PlayerState state = store.loadOrCreate(player.getUniqueId(), joinedAt, today);
+                Bukkit.getScheduler().runTask(this, () -> {
+                    stateCache.put(player.getUniqueId(), state);
+                    lastAccountingMillis.put(player.getUniqueId(), joinedAt);
+                    if (player.isOnline()) {
+                        refreshAccess(player, state);
+                        if (!state.inGrace(joinedAt, graceMillis) && !state.hasPass(joinedAt)
+                                && state.dailyLimitReached(dailyLimitSeconds) && notifiedLimit.add(player.getUniqueId())) {
+                            player.sendMessage(ChatColor.YELLOW
+                                    + "Your 45 minutes of daily Ranked time are used. Unranked remains available; your allowance resets at 00:00 IST.");
+                        }
+                    }
+                });
+            } catch (SQLException ex) {
+                getLogger().log(Level.SEVERE, "Could not load player access state for " + player.getUniqueId(), ex);
+                Bukkit.getScheduler().runTask(this, () -> { if (player.isOnline()) player.sendMessage(ChatColor.RED + "Your access state could not be loaded. Please reconnect later."); });
+            }
+        });
+    }
+
+    private void tickOnlinePlayers() {
+        LocalDate today = indiaClock.today();
+        long now = indiaClock.millis();
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            UUID id = player.getUniqueId();
+            long previousMillis = lastAccountingMillis.getOrDefault(id, now);
+            lastAccountingMillis.put(id, now);
+            Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
+                try {
+                    PlayerState before = store.loadOrCreate(id, now, today);
+                    if (before.inGrace(now, graceMillis) || before.hasPass(now)) {
+                        Bukkit.getScheduler().runTask(this, () -> refreshAccessIfOnline(player, before));
+                        return;
+                    }
+                    long eligibleFrom = eligibleStartMillis(before, previousMillis);
+                    long elapsedSeconds = Math.max(0L, (now - eligibleFrom) / 1000L);
+                    if (elapsedSeconds <= 0) return;
+                    addSecondsAcrossIstMidnight(id, eligibleFrom, now, elapsedSeconds);
+                    PlayerState after = store.load(id, today);
+                    if (after != null) Bukkit.getScheduler().runTask(this, () -> {
+                        stateCache.put(id, after);
+                        if (player.isOnline()) {
+                            refreshAccess(player, after);
+                            if (after.dailyLimitReached(dailyLimitSeconds) && notifiedLimit.add(id)) {
+                                player.sendMessage(ChatColor.YELLOW
+                                        + "Your 45 minutes of daily Ranked time are used. Unranked remains available; your allowance resets at 00:00 IST.");
+                            }
+                        }
+                    });
+                } catch (SQLException ex) {
+                    getLogger().log(Level.WARNING, "Could not update daily playtime for " + id, ex);
+                }
+            });
+        }
+    }
+
+    private long eligibleStartMillis(PlayerState state, long fromMillis) {
+        long eligibleFrom = Math.max(fromMillis, state.firstJoinMillis() + graceMillis);
+        if (state.passExpiryMillis() > eligibleFrom) eligibleFrom = state.passExpiryMillis();
+        return eligibleFrom;
+    }
+
+    private void addSecondsAcrossIstMidnight(UUID id, long fromMillis, long toMillis, long elapsedSeconds) throws SQLException {
+        LocalDate fromDay = java.time.Instant.ofEpochMilli(fromMillis).atZone(IndiaClock.ZONE).toLocalDate();
+        LocalDate toDay = java.time.Instant.ofEpochMilli(toMillis).atZone(IndiaClock.ZONE).toLocalDate();
+        if (fromDay.equals(toDay)) {
+            store.addDailySeconds(id, fromDay, elapsedSeconds);
+            return;
+        }
+        long boundary = fromDay.plusDays(1).atStartOfDay(IndiaClock.ZONE).toInstant().toEpochMilli();
+        long beforeMidnight = Math.max(0L, (boundary - fromMillis) / 1000L);
+        long afterMidnight = Math.max(0L, elapsedSeconds - beforeMidnight);
+        if (beforeMidnight > 0) store.addDailySeconds(id, fromDay, beforeMidnight);
+        if (afterMidnight > 0) store.addDailySeconds(id, toDay, afterMidnight);
+    }
+
+    @EventHandler public void onQuit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        Long previous = lastAccountingMillis.remove(id);
+        PlayerState state = stateCache.remove(id);
+        long now = indiaClock.millis();
+        notifiedLimit.remove(id);
+        if (previous == null || state == null || state.inGrace(now, graceMillis) || state.hasPass(now)) return;
+        long eligibleFrom = eligibleStartMillis(state, previous);
+        long elapsed = Math.max(0L, (now - eligibleFrom) / 1000L);
+        if (elapsed > 0) Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
+            try { addSecondsAcrossIstMidnight(id, eligibleFrom, now, elapsed); }
+            catch (SQLException ex) { getLogger().log(Level.WARNING, "Could not persist final playtime for " + id, ex); }
+        });
+    }
+
+    private void refreshAccessIfOnline(Player player, PlayerState state) {
+        if (player.isOnline()) refreshAccess(player, state);
+    }
+
+    private void refreshAccess(Player player, PlayerState state) {
+        long now = indiaClock.millis();
+        boolean grace = state.inGrace(now, graceMillis);
+        boolean pass = state.hasPass(now);
+        boolean restricted = !grace && !pass && state.dailyLimitReached(dailyLimitSeconds);
+
+        UUID uuid = player.getUniqueId();
+        luckPerms.getUserManager().modifyUser(uuid, user -> {
+            clearManagedGroups(user);
+            if (grace) {
+                long remaining = Math.max(1000L, state.firstJoinMillis() + graceMillis - now);
+                user.data().add(Node.builder("group." + trialGroup).expiry(Duration.ofMillis(remaining)).build());
+            } else if (pass) {
+                long remaining = Math.max(1000L, state.passExpiryMillis() - now);
+                user.data().add(Node.builder("group." + passGroup).expiry(Duration.ofMillis(remaining)).build());
+            } else if (restricted) {
+                user.data().add(Node.builder("group." + restrictedGroup).build());
+            }
+        }).exceptionally(ex -> {
+            getLogger().warning("LuckPerms update failed for " + uuid + ": " + ex.getMessage());
+            return null;
+        });
+        if (!restricted) notifiedLimit.remove(uuid);
+    }
+
+    private void clearManagedGroups(User user) {
+        user.data().clear(node -> {
+            String key = node.getKey();
+            return key.equals("group." + trialGroup)
+                    || key.equals("group." + restrictedGroup)
+                    || key.equals("group." + passGroup);
+        });
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onCommandPreprocess(PlayerCommandPreprocessEvent event) {
+        Player actor = event.getPlayer();
+        String raw = event.getMessage().substring(1).trim();
+        if (raw.isEmpty()) return;
+        String[] parts = raw.split("\\s+", 3);
+        String command = parts[0].toLowerCase(Locale.ROOT);
+        int colon = command.lastIndexOf(':');
+        if (colon >= 0) command = command.substring(colon + 1);
+
+        if (moderationCommands.contains(command) && isStaff(actor)) {
+            String targetName = parts.length > 1 ? parts[1] : "";
+            Player target = Bukkit.getPlayerExact(targetName);
+            String audit = "Staff command by " + actor.getName() + ": /" + raw;
+            sendWebhook(staffWebhookEnv, audit);
+            if (target != null && !combatLockout.mayModerate(actor.getUniqueId(), target.getUniqueId(), indiaClock.millis())) {
+                event.setCancelled(true);
+                actor.sendMessage(ChatColor.RED + "Combat lock: moderation against a recently fought player is blocked for 5 minutes.");
+                sendWebhook(staffWebhookEnv, "BLOCKED moderation command by " + actor.getName()
+                        + " against " + target.getName() + " during combat lock: /" + raw);
+                return;
+            }
+        }
+
+        if (!gatedCommands.contains(command)) return;
+        String commandPermission = "fairplayretention." + command;
+        boolean permissionGranted = actor.hasPermission(bypassPermission)
+                || (gatedPermissions.contains(commandPermission) && actor.hasPermission(commandPermission));
+        if (permissionGranted) return;
+
+        PlayerState state = stateCache.get(actor.getUniqueId());
+        if (state == null) {
+            event.setCancelled(true);
+            actor.sendMessage(ChatColor.RED + "Your access state is still loading. Please try again in a moment.");
+            return;
+        }
+        long now = indiaClock.millis();
+        boolean allowed = state.inGrace(now, graceMillis) || state.hasPass(now)
+                || !state.dailyLimitReached(dailyLimitSeconds);
+        if (!allowed) {
+            event.setCancelled(true);
+            actor.sendMessage(ChatColor.RED + "Your daily Ranked time is used. Unranked is still available; reset is at 00:00 IST.");
+        }
+    }
+
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCombat(EntityDamageByEntityEvent event) {
+        Player attacker = null;
+        if (event.getDamager() instanceof Player direct) attacker = direct;
+        else if (event.getDamager() instanceof Projectile projectile && projectile.getShooter() instanceof Player shooter) attacker = shooter;
+        if (attacker == null || !(event.getEntity() instanceof Player victim)) return;
+        long now = indiaClock.millis();
+        combatLockout.record(attacker.getUniqueId(), now);
+        combatLockout.record(victim.getUniqueId(), now);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onConsoleModerationCommand(ServerCommandEvent event) {
+        String raw = event.getCommand().trim();
+        if (raw.isEmpty()) return;
+        String root = raw.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+        int colon = root.lastIndexOf(':');
+        if (colon >= 0) root = root.substring(colon + 1);
+        if (moderationCommands.contains(root)) {
+            sendWebhook(staffWebhookEnv, "Console moderation command: /" + raw);
+        }
+    }
+
+    private boolean isStaff(Player player) {
+        return player.isOp() || player.hasPermission("fairplayretention.staff");
+    }
+
+    private void sendWebhook(String envName, String message) {
+        String url = System.getenv(envName);
+        if (url == null || url.isBlank() || http == null) return;
+        String payload = "{\"content\":\"" + jsonEscape(message) + "\"}";
+        try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(8))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8))
+                    .build();
+            http.sendAsync(request, HttpResponse.BodyHandlers.discarding())
+                    .thenAccept(response -> {
+                        if (response.statusCode() >= 300) getLogger().warning("Discord webhook returned HTTP " + response.statusCode());
+                    })
+                    .exceptionally(error -> {
+                        getLogger().warning("Discord webhook delivery failed: " + error.getMessage());
+                        return null;
+                    });
+        } catch (IllegalArgumentException ex) {
+            getLogger().warning("Invalid Discord webhook URL in environment variable " + envName);
+        }
+    }
+
+    private String jsonEscape(String value) {
+        return value.replace("\\", "\\\\").replace("\"", "\\\"")
+                .replace("\n", " ").replace("\r", " ").replace("\t", " ");
+    }
+
+    @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (command.getName().equalsIgnoreCase("howitworks")) {
+            int current = getConfig().getInt("funding.current-inr", 0);
+            int target = getConfig().getInt("funding.target-inr", 99);
+            for (String line : getConfig().getStringList("howitworks.lines")) {
+                sender.sendMessage(ChatColor.translateAlternateColorCodes('&',
+                        line.replace("{funding_current}", Integer.toString(current))
+                                .replace("{funding_target}", Integer.toString(target))));
+            }
+            return true;
+        }
+        if (command.getName().equalsIgnoreCase("report")) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage("This command is for players.");
+                return true;
+            }
+            if (args.length < 2) {
+                player.sendMessage(ChatColor.RED + "Usage: /report <player> <reason>");
+                return true;
+            }
+            long now = indiaClock.millis();
+            Long previous = lastReportAt.get(player.getUniqueId());
+            if (previous != null && now - previous < reportCooldownMillis) {
+                long remaining = (reportCooldownMillis - (now - previous) + 999) / 1000;
+                player.sendMessage(ChatColor.RED + "Please wait " + remaining + " seconds before reporting again.");
+                return true;
+            }
+            String target = args[0].replaceAll("[^A-Za-z0-9_]", "");
+            String reason = String.join(" ", Arrays.copyOfRange(args, 1, args.length))
+                    .replaceAll("[\\p{Cntrl}]", "").trim();
+            if (target.isBlank() || reason.length() < 5 || reason.length() > 180) {
+                player.sendMessage(ChatColor.RED + "Provide a valid player and a 5–180 character reason.");
+                return true;
+            }
+            lastReportAt.put(player.getUniqueId(), now);
+            sendWebhook(ownerWebhookEnv, "Player report from " + player.getName()
+                    + " against " + target + ": " + reason);
+            player.sendMessage(ChatColor.GREEN + "Report sent to the staff team.");
+            return true;
+        }
+        return false;
+    }
+
+    /** Payment/admin integration entry point. Pass expiry is an absolute epoch-millisecond timestamp. */
+    public void setPassExpiry(UUID playerId, long expiryMillis) {
+        if (playerId == null) return;
+        Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
+            try {
+                store.setPassExpiry(playerId, expiryMillis);
+                PlayerState state = store.load(playerId, indiaClock.today());
+                if (state != null) {
+                    stateCache.put(playerId, state);
+                    Player player = Bukkit.getPlayer(playerId);
+                    if (player != null) Bukkit.getScheduler().runTask(this, () -> refreshAccessIfOnline(player, state));
+                }
+            } catch (SQLException ex) {
+                getLogger().log(Level.SEVERE, "Could not update pass expiry for " + playerId, ex);
+            }
+        });
+    }
+
+    @Override public void onDisable() {
+        if (taskId >= 0) Bukkit.getScheduler().cancelTask(taskId);
+        if (store != null) store.close();
+    }
+}

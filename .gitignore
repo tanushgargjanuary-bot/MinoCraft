@@ -1,0 +1,15 @@
+server/
+world*/
+logs/
+crash-reports/
+plugins/*/data/
+plugins/*/userdata/
+*.log
+*.lck
+*.sqlite-wal
+*.sqlite-shm
+**/target/
+.env
+*.env
+secrets/
+**/credentials.yml

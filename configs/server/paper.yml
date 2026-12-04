@@ -1,0 +1,4 @@
+# Compatibility checklist, NOT a drop-in Paper config.
+# Paper-derived 1.8.8 forks diverge in their config schemas.
+# Generate this file using the exact pinned fork build, then tune only
+# options documented by that fork. Avoid unsupported async tick/chunk changes.

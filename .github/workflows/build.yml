@@ -1,0 +1,33 @@
+name: Build FairPlayRetention
+on:
+  push:
+    branches: [main, "phase-1/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fairplayretention-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: plugins/FairPlayRetention/pom.xml
+      - name: Run unit tests and package plugin
+        working-directory: plugins/FairPlayRetention
+        run: mvn --batch-mode --no-transfer-progress clean verify
+      - name: Upload FairPlayRetention.jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: FairPlayRetention.jar
+          path: plugins/FairPlayRetention/target/FairPlayRetention.jar
+          if-no-files-found: error
+          retention-days: 30
