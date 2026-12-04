@@ -19,6 +19,8 @@ trap cleanup EXIT INT TERM
 
 command -v docker >/dev/null || { echo "Docker is required." >&2; exit 1; }
 docker compose version >/dev/null
+bash -n scripts/production-start.sh scripts/cron-maintenance.sh scripts/e2e-staging-test.sh
+docker compose -f docker-compose.staging.yml config -q
 [[ -s "$ARTIFACT" ]] || { echo "Missing FairPlayRetention artifact: $ARTIFACT" >&2; exit 1; }
 
 mkdir -p "$PLUGIN_DIR"
