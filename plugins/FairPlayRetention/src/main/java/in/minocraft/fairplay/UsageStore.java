@@ -31,13 +31,13 @@ final class UsageStore implements Closeable {
                     + "?" + (present(parameters) ? parameters : "serverTimezone=Asia/Kolkata"));
             cfg.setUsername(username);
             cfg.setPassword(password);
-            cfg.setDriverClassName("in.minocraft.fairplay.lib.mysql.cj.jdbc.Driver");
+            cfg.setDriverClassName("com.mysql.cj.jdbc.Driver");
         } else {
             Path configured = Path.of(h2File == null || h2File.isBlank() ? "data/fairplay-retention" : h2File);
             if (!configured.isAbsolute()) configured = dataFolder.resolve(configured);
             String file = configured.toAbsolutePath().toString().replace("\\", "/");
             cfg.setJdbcUrl("jdbc:h2:file:" + file + ";DB_CLOSE_ON_EXIT=FALSE;AUTO_SERVER=TRUE");
-            cfg.setDriverClassName("in.minocraft.fairplay.lib.h2.Driver");
+            cfg.setDriverClassName("org.h2.Driver");
         }
         cfg.setAutoCommit(true);
         return new UsageStore(new HikariDataSource(cfg));
