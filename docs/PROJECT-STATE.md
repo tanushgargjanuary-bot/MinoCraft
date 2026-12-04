@@ -4,7 +4,7 @@
 **Current work:** Phase 3 operational security and staging validation  
 **Active branch:** `phase-3/operational-readiness`  
 **Pull request:** [#4 — Phase 3: operational security and Docker staging E2E](https://github.com/tanushgargjanuary-bot/MinoCraft/pull/4)  
-**Last inspected PR head:** `74334c6c66c461c82672272b748359e3e413f5bd`  
+**Last inspected PR head:** `d023943f73f4bdd5cc83b25ce0c38af5f2bc6879`  
 **Production status:** Not deployed. Do not merge or deploy until required staging, authentication, backup/restore, and owner-review gates pass.
 
 ## Project purpose and runtime
@@ -25,6 +25,7 @@ FairPlayRetention provides trial/grace access, daily ranked-play accounting in A
 - Routine log maintenance preserves `latest.log` and never deletes backups.
 - Encrypted backup script requires an explicit stopped-state assertion, a separate filesystem, an age recipient, and sufficient backup-volume space. Temporary plaintext archive permissions are restricted by `umask 077`; existing timestamp collisions are rejected.
 - Backup safety test covers missing stopped-state assertion, same-filesystem and in-root destinations, encryption failure preservation, plaintext/archive permissions, archive contents, temporary-file cleanup, and retention ordering.
+- README and Phase 3 runbook document the test command, limitations of fake encryption, and the manual stopped-state assertion.
 
 ## Current verification status
 
