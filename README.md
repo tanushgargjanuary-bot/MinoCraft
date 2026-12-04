@@ -70,7 +70,7 @@ The plugin has no StrikePractice/Duels API dependency. Its configurable integrat
 - Ranked/rematch/spectate command gating is configured in `config.yml`.
 - Paid pass expiry is an integration API, not a payment processor.
 - Staff moderation guard enforces configured command/duration constraints; command syntax must match the exact installed moderation plugin.
-- Discord webhook delivery is asynchronous and best-effort; local records remain authoritative.
+- Reports and moderation audit events are written to the local server log before best-effort Discord delivery. Logs must be retained/backed up; they are not tamper-proof external audit storage.
 
 See [FairPlayRetention README](plugins/FairPlayRetention/README.md) and [architecture](docs/architecture.md).
 
@@ -105,4 +105,4 @@ The backup harness uses a fake `age` executable. It tests fail-closed control fl
 - Never grant staff permissions based only on Minecraft names or Discord display names.
 - Never use the backup script against a running server; `SERVER_STOPPED=true` is an operator assertion, not an automatic process check.
 - Never treat a CI plugin-load pass as live authentication/security proof.
-- Do not merge PR #4 or deploy production as part of routine documentation/engineering work. Deployment requires an explicit owner decision after all readiness gates pass.
+- Merge PR #4 only after current-head CI is green, required live security/recovery gates are evidenced, and the owner explicitly approves. Production deployment requires a separate explicit owner decision.
