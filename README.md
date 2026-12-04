@@ -46,17 +46,17 @@ The intended gameplay/plugin candidates and exact upstream sources are listed be
 
 | Component | Candidate pin | Role / qualification |
 |---|---|---|
-| PandaSpigot | 1.8.8 build 226 | Server binary; SHA-256 checked by startup/CI |
-| AuthMeReloaded | 5.6.0 legacy | Cracked-mode login boundary; generated config must receive the security overrides |
-| ProtocolLib | 5.4.0 | Required by AuthMe 5.6.0 for inventory and tab-completion packet protections; pinned SHA-256 checked in CI |
-| LuckPerms Bukkit | 5.4.145 | Rank and permission groups |
-| SkinsRestorer | 15.12.6 | Skin support |
-| ViaVersion | 5.12.3 | Additional client-version compatibility; test the actual supported matrix |
-| GrimAC | 2.3.74 | Anti-cheat |
-| DiscordSRV | 1.30.5 | Discord integration and staff account linking |
-| spark | 1.10.119 | Profiling |
-| FairPlayRetention | 0.3.0 in source | Daily ranked allowance, grace/pass groups, moderation guards and webhooks |
-| FastAsyncWorldEdit legacy fork | source commit pinned in original project notes | Setup-only map preparation; do not run on the 2 GiB production host |
+| PandaSpigot | 1.8.8 build 226 | [Build 226](https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/226/downloads/paperclip); SHA-256 checked by startup/CI |
+| AuthMeReloaded | 5.6.0 legacy | [Official release](https://github.com/AuthMe/AuthMeReloaded/releases/tag/5.6.0); cracked-mode login boundary |
+| ProtocolLib | 5.4.0 | [Official release](https://github.com/dmulloy2/ProtocolLib/releases/tag/5.4.0); required by AuthMe 5.6.0 for inventory/tab protections |
+| LuckPerms Bukkit | 5.4.145 | [Bukkit release](https://modrinth.com/plugin/luckperms/version/v5.4.145-bukkit); rank and permission groups |
+| SkinsRestorer | 15.12.6 | [Official release](https://github.com/SkinsRestorer/SkinsRestorer/releases/tag/15.12.6); skin support |
+| ViaVersion | 5.12.3 | [Hangar release](https://hangar.papermc.io/ViaVersion/ViaVersion/versions/5.12.3/); additional client-version compatibility |
+| GrimAC | 2.3.74 | [Official release](https://github.com/GrimAnticheat/Grim/releases/tag/v2.3.74); anti-cheat |
+| DiscordSRV | 1.30.5 | [Official release](https://github.com/DiscordSRV/DiscordSRV/releases/tag/v1.30.5); Discord integration and staff account linking |
+| spark | 1.10.119 | [Spigot version history](https://www.spigotmc.org/resources/spark.57242/history); profiling |
+| FairPlayRetention | 0.3.0 in source | Built from this repository; daily ranked allowance, grace/pass groups, moderation guards and webhooks |
+| FastAsyncWorldEdit legacy fork | source commit `d4fd5a1fec09e8a74e82f9193ec56346d6cb9a72` | [Pinned legacy source](https://github.com/RefineDevelopment/FastAsyncWorldEdit-Legacy/tree/d4fd5a1fec09e8a74e82f9193ec56346d6cb9a72); setup-only map preparation; do not run on the 2 GiB production host |
 
 Upstream release/source links are recorded in the historical pin table in the repository history and the relevant plugin configuration notes. Before a release, verify the exact artifact URL, checksum, platform variant and license for every plugin. The CI server smoke loads a defined nine-artifact set; it is not a substitute for proving the entire final production plugin directory.
 
