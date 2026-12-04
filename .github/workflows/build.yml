@@ -42,6 +42,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Set up Java 21 for the pinned spark source build
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
       - name: Download FairPlayRetention build artifact
         uses: actions/download-artifact@v4
         with:
