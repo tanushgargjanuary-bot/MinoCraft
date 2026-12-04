@@ -76,11 +76,13 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         gatedCommands = normalizedList(getConfig().getStringList("gated-commands"));
         moderationCommands = normalizedList(getConfig().getStringList("combat.moderation-commands"));
         gatedPermissions = getConfig().getStringList("gated-permissions");
-        File secretsFile = new File(getDataFolder(), "secrets.yml");
+        File repositorySecretsFile = new File("configs/plugins/FairPlayRetention/secrets.yml");
+        File pluginDataSecretsFile = new File(getDataFolder(), "secrets.yml");
+        File secretsFile = repositorySecretsFile.isFile() ? repositorySecretsFile : pluginDataSecretsFile;
         YamlConfiguration secrets = secretsFile.isFile()
                 ? YamlConfiguration.loadConfiguration(secretsFile) : new YamlConfiguration();
         if (!secretsFile.isFile()) {
-            getLogger().info("secrets.yml not found; using embedded H2 and environment webhook fallbacks.");
+            getLogger().info("secrets.yml not found in configs/ or plugin data; using embedded H2 and environment webhook fallbacks.");
         }
         ownerWebhookUrl = firstNonBlank(secrets.getString("discord-owner-webhook"), System.getenv("FAIRPLAY_OWNER_WEBHOOK"));
         staffWebhookUrl = firstNonBlank(secrets.getString("discord-staff-webhook"), System.getenv("FAIRPLAY_STAFF_WEBHOOK"));
