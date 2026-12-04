@@ -15,7 +15,7 @@ Java 17 plugin targeting Spigot API 1.8.8 and LuckPerms API 5.4. It has no Strik
 
 ## Storage
 
-HikariCP uses MySQL only when host, database, username and password are all nonblank. Otherwise it automatically uses persistent file-based H2 under the plugin data folder. Schema creation is automatic. Player first-join timestamps, paid-pass expiry, and IST-day playtime counters are stored transactionally.
+HikariCP uses MySQL only when the private secrets file supplies a nonblank mysql-url. A missing secrets file or blank mysql-url automatically selects persistent file-based H2 under the plugin data folder. Schema creation is automatic. Player first-join timestamps, paid-pass expiry, and IST-day playtime counters are stored transactionally.
 
 The H2 fallback is a persistent embedded database, not an in-memory test database. Back up the plugin data folder or MySQL database with the server stopped or a database-consistent backup method.
 
@@ -36,8 +36,8 @@ Do not grant these nodes to `default` or `restricted`. Daily free players are al
 
 ## Configuration and secrets
 
-- MySQL settings live under `storage.mysql`. Leave any required credential blank for local H2 fallback.
-- Set `FAIRPLAY_OWNER_WEBHOOK` and `FAIRPLAY_STAFF_WEBHOOK` as private environment variables. Never commit webhook URLs.
+- MySQL credentials and JDBC URL live in the private `plugins/FairPlayRetention/secrets.yml` file. Never put them in `config.yml` or commit them.
+- Webhook URLs live in that same secrets file; the legacy environment variables remain supported as fallback.
 - Edit `gated-commands`, `gated-permissions`, `combat.moderation-commands`, funding values and `howitworks.lines` in config.yml.
 
 ## Build and tests
