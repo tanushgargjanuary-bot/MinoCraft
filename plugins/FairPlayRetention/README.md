@@ -49,7 +49,7 @@ This runs the unit tests and packages the shaded `FairPlayRetention.jar`. GitHub
 - The pass API is an integration point, not a payment processor. A trusted payment/admin integration must call it only after payment verification.
 - The funding meter reads configured current/target values; an external donation/payment system must update config if values should change automatically.
 - The command event only intercepts player-issued commands; console-issued moderation commands are not blocked by player combat lockout.
-- The default moderation audit list includes `ban`, `tempban`, `mute`, `tempmute`, `warn`, `kick` and `freeze`. Validate aliases and duration argument position against the exact installed moderation plugin. The guard does not understand arbitrary custom command syntaxes.
+- The default moderation audit list includes `ban`, `tempban`, `mute`, `tempmute`, `warn`, `kick` and `freeze`. Helper/moderator duration guards reject missing, invalid and zero-length durations; verify aliases and duration argument position against the exact installed moderation plugin. The guard does not understand arbitrary custom command syntaxes.
 - Local audit records are written through the Bukkit plugin logger into the server log. Preserve and rotate those logs; they are not a tamper-proof external audit store.
 
 ## Webhook delivery semantics
