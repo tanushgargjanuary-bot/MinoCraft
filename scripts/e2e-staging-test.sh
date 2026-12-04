@@ -73,15 +73,16 @@ if ! docker exec "$CONTAINER" tail -n 300 /data/logs/latest.log | grep -Fq "Fair
 fi
 
 echo "Server ready with H2; creating the test group and granting DummyPlayer..."
-timeout 10s docker exec "$CONTAINER" rcon-cli "/lp creategroup supporter"
-timeout 10s docker exec "$CONTAINER" rcon-cli "/fp grant DummyPlayer 30"
+# RCON executes server-console command syntax; omit the leading slash used in player chat.
+timeout 10s docker exec "$CONTAINER" rcon-cli "lp creategroup supporter"
+timeout 10s docker exec "$CONTAINER" rcon-cli "fp grant DummyPlayer 30"
 
 # /fp grant persists the pass and asynchronously updates LuckPerms. Poll briefly
 # for that async transition rather than racing the command response.
 passed=0
 transition_deadline=$((SECONDS + 30))
 while (( SECONDS < transition_deadline )); do
-  output="$(timeout 2s docker exec "$CONTAINER" rcon-cli "/lp user DummyPlayer info" 2>&1 || true)"
+  output="$(timeout 2s docker exec "$CONTAINER" rcon-cli "lp user DummyPlayer info" 2>&1 || true)"
   if (( SECONDS < transition_deadline )) && printf '%s\n' "$output" | grep -Eiq 'supporter'; then
     passed=1
     break
