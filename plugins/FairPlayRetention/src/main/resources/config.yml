@@ -4,7 +4,7 @@ daily-free-minutes: 45
 grace-days: 3
 trial-group: trial_vip
 restricted-group: restricted
-pass-group: pass
+pass-group: supporter
 default-group: default
 bypass-permission: fairplayretention.bypass
 
