@@ -6,7 +6,8 @@ This is a chronological engineering record. New entries go at the top, below thi
 
 - **Scope:** Prepare the Phase 3 branch for an orderly pause and transfer to another agent. No production or live-server operation.
 - **Review:** Audited repository tree, README, architecture, deployment, Phase 3 operations, readiness checklist, project state, staging instructions, plugin notes, startup/backup/maintenance scripts and CI workflow.
-- **Corrections:** Reconciled runtime docs to PandaSpigot 1.8.8 build 226 / Java 17 / 2 GiB host / 1,300 MiB heap / 30-player target; corrected staging documentation to match the pinned build URL; clarified generated plugin config vs repository fragments and private live secrets paths; fixed stale/misleading test descriptions.
+- **Corrections:** Reconciled runtime docs to PandaSpigot 1.8.8 build 226 / Java 17 / 2 GiB host / 1,300 MiB heap / 30-player target; corrected staging documentation to match the pinned build URL; clarified generated plugin config vs repository fragments and FairPlayRetention's actual secrets lookup precedence; fixed stale/misleading test descriptions and corrected the configured pass group to `supporter`.
+- **Startup consistency:** Converted `configs/server/start.sh` into a wrapper for the checksum-verifying `scripts/production-start.sh` and added the wrapper to CI shell syntax validation.
 - **Handoff:** Added root `AGENTS.md` and `docs/AGENT-HANDOFF.md` with mandatory reading order, safety boundaries, verification commands, current evidence and prioritized next work.
 - **Navigation:** Reworked root README as the canonical entry point; clarified architecture, deployment, staging and production readiness docs.
 - **Evidence:** Workflow 47330137866 passed build, server-smoke and staging-e2e on commit `b96f2fa25ee088bf088e7bc178c562206a8ee97a`. Later docs commits require checking CI on their resulting head SHA.
