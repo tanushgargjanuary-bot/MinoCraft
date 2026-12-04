@@ -24,6 +24,21 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+rcon_command() {
+  local command="$1"
+  local attempts="${2:-5}"
+  local attempt output
+  for ((attempt = 1; attempt <= attempts; attempt++)); do
+    if output="$(timeout 5s docker exec "$CONTAINER" rcon-cli "$command" 2>&1)"; then
+      printf '%s\\n' "$output"
+      return 0
+    fi
+    echo "RCON attempt $attempt/$attempts failed for: $command ($output)" >&2
+    if (( attempt < attempts )); then sleep 1; fi
+  done
+  return 1
+}
+
 command -v docker >/dev/null || { echo "Docker is required." >&2; exit 1; }
 docker compose version >/dev/null
 bash -n scripts/production-start.sh scripts/cron-maintenance.sh scripts/e2e-staging-test.sh
@@ -89,8 +104,8 @@ fi
 
 echo "RCON ready; creating the test group and granting DummyPlayer..."
 # RCON executes server-console command syntax; omit the leading slash used in player chat.
-timeout 10s docker exec "$CONTAINER" rcon-cli "lp creategroup supporter"
-timeout 10s docker exec "$CONTAINER" rcon-cli "fp grant DummyPlayer 30"
+rcon_command "lp creategroup supporter" 5
+rcon_command "fp grant DummyPlayer 30" 5
 
 # /fp grant persists the pass and asynchronously updates LuckPerms. Poll briefly
 # for that async transition rather than racing the command response.
@@ -99,7 +114,7 @@ transition_deadline=$((SECONDS + 30))
 while (( SECONDS < transition_deadline )); do
   # Run the requested LuckPerms info query over RCON. Some builds do not return
   # LuckPerms' asynchronous formatted response in the one-shot RCON packet.
-  output="$(timeout 5s docker exec "$CONTAINER" rcon-cli "lp user DummyPlayer info" 2>&1 || true)"
+  output="$(rcon_command "lp user DummyPlayer info" 2 2>&1 || true)"
   if (( SECONDS < transition_deadline )) && printf '%s\n' "$output" | grep -Eiq 'supporter'; then
     passed=1
     break
