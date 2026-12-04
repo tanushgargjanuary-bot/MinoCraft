@@ -154,9 +154,10 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                         Bukkit.getScheduler().runTask(this, () -> refreshAccessIfOnline(player, before));
                         return;
                     }
-                    long elapsedSeconds = eligibleSeconds(before, previousMillis, now);
+                    long eligibleFrom = eligibleStartMillis(before, previousMillis);
+                    long elapsedSeconds = Math.max(0L, (now - eligibleFrom) / 1000L);
                     if (elapsedSeconds <= 0) return;
-                    addSecondsAcrossIstMidnight(id, previousMillis, now, elapsedSeconds);
+                    addSecondsAcrossIstMidnight(id, eligibleFrom, now, elapsedSeconds);
                     PlayerState after = store.load(id, today);
                     if (after != null) Bukkit.getScheduler().runTask(this, () -> {
                         stateCache.put(id, after);
@@ -175,10 +176,10 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         }
     }
 
-    private long eligibleSeconds(PlayerState state, long fromMillis, long toMillis) {
+    private long eligibleStartMillis(PlayerState state, long fromMillis) {
         long eligibleFrom = Math.max(fromMillis, state.firstJoinMillis() + graceMillis);
         if (state.passExpiryMillis() > eligibleFrom) eligibleFrom = state.passExpiryMillis();
-        return Math.max(0L, (toMillis - eligibleFrom) / 1000L);
+        return eligibleFrom;
     }
 
     private void addSecondsAcrossIstMidnight(UUID id, long fromMillis, long toMillis, long elapsedSeconds) throws SQLException {
@@ -202,9 +203,10 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         long now = indiaClock.millis();
         notifiedLimit.remove(id);
         if (previous == null || state == null || state.inGrace(now, graceMillis) || state.hasPass(now)) return;
-        long elapsed = eligibleSeconds(state, previous, now);
+        long eligibleFrom = eligibleStartMillis(state, previous);
+        long elapsed = Math.max(0L, (now - eligibleFrom) / 1000L);
         if (elapsed > 0) Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
-            try { addSecondsAcrossIstMidnight(id, previous, now, elapsed); }
+            try { addSecondsAcrossIstMidnight(id, eligibleFrom, now, elapsed); }
             catch (SQLException ex) { getLogger().log(Level.WARNING, "Could not persist final playtime for " + id, ex); }
         });
     }
