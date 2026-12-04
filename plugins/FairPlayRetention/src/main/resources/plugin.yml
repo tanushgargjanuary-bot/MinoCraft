@@ -1,5 +1,5 @@
 name: FairPlayRetention
-version: 0.2.0
+version: 0.3.0
 main: in.minocraft.fairplay.FairPlayRetention
 author: MinoCraft
 description: Daily ranked access, grace periods and moderation safety controls.
@@ -11,12 +11,18 @@ commands:
   report:
     description: Report a player or issue to staff.
     usage: /report <player> <reason>
+  fp:
+    description: Owner pass management and player access status.
+    usage: /fp grant <player> <days> | /fp status <player>
 permissions:
+  fairplay.admin:
+    description: Grant Supporter passes and inspect FairPlayRetention status.
+    default: op
   fairplayretention.bypass:
     description: Bypass all FairPlayRetention command gates.
     default: op
   fairplayretention.staff:
-    description: Staff moderation audit and combat lock integration.
+    description: Staff moderation audit and combat safety integration.
     default: op
   fairplayretention.exempt:
     description: Exempt from daily ranked playtime restrictions.
