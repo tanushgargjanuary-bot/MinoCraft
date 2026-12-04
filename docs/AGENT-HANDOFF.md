@@ -11,7 +11,7 @@
 - Production: not deployed by this work.
 - Current implementation target: PandaSpigot 1.8.8 build 226, Java 17, 2 GiB node, 1,300 MiB heap, 30-player cap.
 - Authentication mode: `online-mode=false`; AuthMe is mandatory identity boundary.
-- Current verified workflow at handoff preparation: run [47330137866](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47330137866), all three jobs passed on commit `b96f2fa25ee088bf088e7bc178c562206a8ee97a`. Later documentation-only commits may be ahead of this evidence; always inspect the latest PR head and workflow before relying on it.
+- Current verified workflow at handoff preparation: run [47330137866](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47330137866), all three jobs passed on commit `b96f2fa25ee088bf088e7bc178c562206a8ee97a`. Subsequent documentation, startup-wrapper and CI shell-validation commits may be ahead of this evidence; always inspect the latest PR head and workflow before relying on it.
 
 ## 2. What is implemented
 
@@ -83,7 +83,7 @@ From repository root:
 cd plugins/FairPlayRetention
 mvn --batch-mode --no-transfer-progress clean verify
 cd ../..
-bash -n scripts/backup-encrypted.sh scripts/test-backup-encrypted.sh scripts/cron-maintenance.sh scripts/production-start.sh scripts/e2e-staging-test.sh scripts/ci-server-smoke.sh
+bash -n configs/server/start.sh scripts/backup-encrypted.sh scripts/test-backup-encrypted.sh scripts/cron-maintenance.sh scripts/production-start.sh scripts/e2e-staging-test.sh scripts/ci-server-smoke.sh
 bash scripts/test-backup-encrypted.sh
 ```
 
