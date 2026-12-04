@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+umask 077
 
 # Run only during a clean shutdown/maintenance window. Backups contain credentials
 # and player data; write only encrypted archives to an off-node mounted volume.
@@ -55,6 +56,10 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 FINAL="$BACKUP_DIR/minocraft-$STAMP.tar.gz.age"
 PLAIN_TMP="$BACKUP_DIR/.minocraft-$STAMP.tar.gz.tmp"
 ENCRYPTED_TMP="$BACKUP_DIR/.minocraft-$STAMP.age.tmp"
+[[ ! -e "$FINAL" && ! -e "$PLAIN_TMP" && ! -e "$ENCRYPTED_TMP" ]] || {
+  echo "Backup timestamp collision; refusing to overwrite an existing archive or temporary file." >&2
+  exit 1
+}
 cleanup() { rm -f -- "$PLAIN_TMP" "$ENCRYPTED_TMP"; }
 trap cleanup EXIT
 
