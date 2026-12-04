@@ -1,11 +1,15 @@
 # Merge these keys into the generated AuthMeReloaded 5.6.0 config.yml.
 # This is an override fragment, NOT a replacement AuthMe config.
-# Inventory protection requires the compatible packet interception dependency for your AuthMe build.
+# AuthMe 5.6.0 legacy builds require ProtocolLib for these packet protections.
 settings:
   sessions:
     enabled: false
-    # Kept explicit as defense-in-depth if sessions are deliberately re-enabled later.
-    sessionExpireOnIpChange: true
   restrictions:
+    allowChat: false
+    allowMovement: false
+    ForceSingleSession: true
     maxRegPerIp: 2
     ProtectInventoryBeforeLogIn: true
+    DenyTabCompleteBeforeLogin: true
+  registration:
+    force: true
