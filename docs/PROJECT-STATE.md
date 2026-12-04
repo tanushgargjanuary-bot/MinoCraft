@@ -4,7 +4,7 @@
 **Current work:** Phase 3 operational security and staging validation  
 **Active branch:** phase-3/operational-readiness  
 **Pull request:** [#4 — Phase 3: operational security and Docker staging E2E](https://github.com/tanushgargjanuary-bot/MinoCraft/pull/4)  
-**Latest CI:** Workflow run 47322822073 passed all three jobs on PR head 1ca966acfbbe645230c2dd76e70d5c722dd51354.  
+**Latest CI:** Workflow run 47325785671 passed all three jobs on PR head 9222e823596fdf8363ae5720b5fc546aa727de45.  
 **Production status:** Not deployed. Do not merge or deploy until required authentication, backup/restore, quota, Discord failure, and owner-review gates pass.
 
 ## Project purpose and runtime
@@ -17,9 +17,9 @@ FairPlayRetention provides trial/grace access, daily ranked-play accounting in A
 
 - Pinned PandaSpigot build URL and SHA-256 verification in production/staging startup paths.
 - FairPlayRetention Java 17 Maven project with unit tests and H2/MySQL storage support.
-- GitHub Actions Maven build, server plugin-load smoke test, and Docker staging E2E.
+- GitHub Actions Maven build, PandaSpigot headless plugin-load smoke test, and Docker staging E2E.
 - AuthMe 5.6.0 override matches the tagged generated config: reusable sessions disabled, ForceSingleSession enabled, unauthenticated chat/movement blocked, registration forced, inventory protected, and tab completion denied.
-- AuthMe 5.6.0 legacy packet protections require ProtocolLib. ProtocolLib is not yet pinned/included in the server smoke, so those packet-level controls remain unverified.
+- AuthMe 5.6.0 legacy packet protections require ProtocolLib. ProtocolLib 5.4.0 is pinned by the official GitHub release asset and SHA-256 `ee2e7ab9b5386f2d103081c4d108e61b1035df2ca692b53d6e2409fb1f5caccf`; CI verifies the checksum and loads it alongside AuthMe on PandaSpigot 1.8.8 / Java 17. This establishes plugin-load compatibility, not live packet-behaviour correctness.
 - maxRegPerIp=2 is a per-source-IP cap and can affect legitimate users behind shared NAT.
 - Staff Discord linking procedure documented; owner must verify Discord account IDs before granting staff LuckPerms permissions.
 - Discord webhook sender uses a shared request-start ceiling, one in-flight request, bounded backoff, and best-effort drop-on-overload behaviour. It is not a durable audit queue.
@@ -29,36 +29,34 @@ FairPlayRetention provides trial/grace access, daily ranked-play accounting in A
 
 ## Verification status
 
-- Workflow run 47322822073 passed all three jobs on exact PR head 1ca966acfbbe645230c2dd76e70d5c722dd51354:
+- Workflow run 47325785671 passed all three jobs on PR head 9222e823596fdf8363ae5720b5fc546aa727de45:
   - Maven tests and plugin packaging passed; artifact upload succeeded.
   - Shell syntax and encrypted-backup safety harness passed.
-  - PandaSpigot 1.8.8 build 226 smoke boot passed with the eight configured plugin artifacts loading and clean shutdown.
-  - Docker staging E2E passed for H2 startup and LuckPerms supporter transition.
-- CI does not currently include ProtocolLib. It therefore does not validate AuthMe's ProtocolLib-backed inventory/tab-completion restrictions.
-- Docker staging E2E does not validate AuthMe's live pre-auth behaviour or the complete production plugin set.
+  - PandaSpigot 1.8.8 build 226 headless smoke passed: pinned server and ProtocolLib checksums verified, all nine configured plugin artifacts enabled, no plugin-load exceptions, and clean shutdown.
+  - Docker staging E2E passed with AuthMe, ProtocolLib, H2-backed FairPlayRetention startup, RCON readiness, and LuckPerms supporter transition.
+- The smoke test proves the configured plugin artifacts load on the pinned PandaSpigot build. It does not prove AuthMe's live pre-auth packet restrictions or real player-session behaviour.
+- Docker staging E2E does not validate AuthMe's full live pre-auth behaviour or the complete production plugin set.
 - No production restore drill, same-public-IP AuthMe test, full staff-account review, 5 GB quota simulation, or Discord 429/timeout test has been evidenced.
 
 ## Active risks and owner gates
 
-1. **Cracked identity:** AuthMe config has been checked against the exact 5.6.0 tagged schema, but live pre-auth restrictions and packet protections still require validation on the exact legacy JAR.
-2. **ProtocolLib dependency:** identify and pin the correct Spigot-compatible ProtocolLib artifact for PandaSpigot 1.8.8/Java 17; add it to smoke/staging and prove it loads. Do not assume the Paper artifact is interchangeable with the Spigot compatibility artifact.
-3. **Staff compromise:** staff credentials must be unique; only the owner should retain operator/admin authority. Discord link identity must be checked by account ID, not display name.
-4. **Best-effort Discord:** webhook overload/outage drops notifications. Preserve local logs and independent audit evidence; do not rely on Discord as the only staff audit record.
-5. **Backup/restore:** the script cannot independently prove the server process is stopped; the operator's SERVER_STOPPED=true assertion must only be set after a confirmed clean stop. Private age identity must remain off-node. A real decrypt-and-restore drill is mandatory.
-6. **Disk quota:** verify behaviour with a nearly full 5 GB node and ensure the backup destination is genuinely separate/off-node.
-7. **Staging fidelity:** staging must use the exact production plugin JARs and private configuration. A minimal plugin boot does not prove full stack compatibility.
+1. **Cracked identity:** AuthMe config and ProtocolLib dependency are pinned and load in CI, but live pre-auth restrictions, packet protections, and session isolation still require validation with actual clients.
+2. **Staff compromise:** staff credentials must be unique; only the owner should retain operator/admin authority. Discord link identity must be checked by account ID, not display name.
+3. **Best-effort Discord:** webhook overload/outage drops notifications. Preserve local logs and independent audit evidence; do not rely on Discord as the only staff audit record.
+4. **Backup/restore:** the script cannot independently prove the server process is stopped; the operator's SERVER_STOPPED=true assertion must only be set after a confirmed clean stop. Private age identity must remain off-node. A real decrypt-and-restore drill is mandatory.
+5. **Disk quota:** verify behaviour with a nearly full 5 GB node and ensure the backup destination is genuinely separate/off-node.
+6. **Staging fidelity:** staging must use the exact production plugin JARs and private configuration. Current smoke/staging validation is not proof that every production plugin and secret-backed integration is correctly configured.
 
 ## Next actions
 
-1. Pin the Spigot-compatible ProtocolLib artifact that demonstrably supports PandaSpigot 1.8.8; include it in CI smoke and staging.
-2. Verify AuthMe 5.6.0 packet protections and all unauthenticated action restrictions on the live staging stack.
-3. Run two clients behind the same public IP to test session isolation and registration cap side effects.
-4. Validate staff role assignment and punishment limits with actual configured command aliases.
-5. Execute an encrypted backup and isolated decrypt/restore drill using an off-node volume.
-6. Exercise Discord 429, 5xx, timeout, and malformed response behaviour.
-7. Simulate low disk space and confirm no last-known-good backup is deleted on backup failure.
-8. Obtain owner review of AuthMe, LuckPerms, Discord, secrets, and recovery settings.
-9. Only then consider merging PR #4. Production deployment requires a separate explicit owner decision.
+1. Verify AuthMe 5.6.0 packet protections and all unauthenticated action restrictions on the live staging stack.
+2. Run two clients behind the same public IP to test session isolation and registration cap side effects.
+3. Validate staff role assignment and punishment limits with actual configured command aliases.
+4. Execute an encrypted backup and isolated decrypt/restore drill using an off-node volume.
+5. Exercise Discord 429, 5xx, timeout, and malformed response behaviour.
+6. Simulate low disk space and confirm no last-known-good backup is deleted on backup failure.
+7. Obtain owner review of AuthMe, LuckPerms, Discord, secrets, and recovery settings.
+8. Only then consider merging PR #4. Production deployment requires a separate explicit owner decision.
 
 ## Source-of-truth notes
 
