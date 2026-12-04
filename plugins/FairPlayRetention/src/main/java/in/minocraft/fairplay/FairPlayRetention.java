@@ -546,7 +546,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                                     user.data().add(Node.builder("group." + passGroup)
                                             .expiry(Duration.ofMillis(expiryMillis - now)).build());
                                     return luckPerms.getUserManager().saveUser(user)
-                                            .thenRun(() -> getLogger().info("Pass grant synced to LuckPerms for " + username));
+                                            .thenRun(() -> getLogger().info("LuckPerms supporter group node saved for " + username));
                                 }).exceptionally(ex -> {
                                     getLogger().warning("LuckPerms supporter grant failed for " + username
                                             + " (" + playerId + "): " + ex.getMessage());
