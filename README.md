@@ -30,7 +30,7 @@ These are version-pinned upstream sources/downloads for the intended 1.8.8 + Jav
 | Component | Pinned version/source | Download or source |
 |---|---|---|
 | PandaSpigot | Minecraft 1.8.8 build 226; SHA256 ac73146b275230cbd0612ef0f3d6b40333abd3182beae457cad5321efff6359b | [Source commit](https://github.com/hpfxd/PandaSpigot/commit/6bee6735a5d5503a312c61a2b4da3df8a7212586) · [Build 226 paperclip](https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/226/downloads/paperclip) |
-| ProtocolLib | 5.4.0; Java 17+; official Spigot resource lists 1.8 among tested major versions; SHA256 ee2e7ab9b5386f2d103081c4d108e61b1035df2ca692b53d6e2409fb1f5cacc | [Official GitHub release](https://github.com/dmulloy2/ProtocolLib/releases/tag/5.4.0) · [Official Spigot resource](https://www.spigotmc.org/resources/protocollib.1997/) |
+| ProtocolLib | 5.4.0; Java 17+; official Spigot resource lists 1.8 among tested major versions; SHA256 ee2e7ab9b5386f2d103081c4d108e61b1035df2ca692b53d6e2409fb1f5caccf | [Official GitHub release](https://github.com/dmulloy2/ProtocolLib/releases/tag/5.4.0) · [Official Spigot resource](https://www.spigotmc.org/resources/protocollib.1997/) |
 | LuckPerms Bukkit | 5.4.145 | [Bukkit release](https://modrinth.com/plugin/luckperms/version/v5.4.145-bukkit) |
 | AuthMeReloaded | 5.6.0 legacy JAR for 1.8.x–1.17.x | [Official release](https://github.com/AuthMe/AuthMeReloaded/releases/tag/5.6.0) |
 | SkinsRestorer | 15.12.6 Bukkit JAR | [Official release](https://github.com/SkinsRestorer/SkinsRestorer/releases/tag/15.12.6) |
