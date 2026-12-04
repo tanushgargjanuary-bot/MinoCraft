@@ -28,7 +28,7 @@ bash -n scripts/production-start.sh scripts/cron-maintenance.sh scripts/e2e-stag
 docker compose -f docker-compose.staging.yml config -q
 [[ -s "$ARTIFACT" ]] || { echo "Missing FairPlayRetention artifact: $ARTIFACT" >&2; exit 1; }
 
-mkdir -p "$PLUGIN_DIR" "$SERVER_DIR"
+mkdir -p "$PLUGIN_DIR" "$SERVER_DIR/logs"
 cp "$ARTIFACT" "$PLUGIN_DIR/FairPlayRetention.jar"
 if [[ ! -s "$PLUGIN_DIR/LuckPerms.jar" ]]; then
   curl --fail --location --retry 3 --retry-delay 2 --silent --show-error \
