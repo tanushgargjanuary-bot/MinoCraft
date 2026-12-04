@@ -30,7 +30,7 @@ rcon_command() {
   local attempt output
   for ((attempt = 1; attempt <= attempts; attempt++)); do
     if output="$(timeout 5s docker exec "$CONTAINER" rcon-cli "$command" 2>&1)"; then
-      printf '%s\\n' "$output"
+      printf '%s\n' "$output"
       return 0
     fi
     echo "RCON attempt $attempt/$attempts failed for: $command ($output)" >&2
