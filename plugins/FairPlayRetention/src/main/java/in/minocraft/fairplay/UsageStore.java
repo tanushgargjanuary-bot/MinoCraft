@@ -4,6 +4,7 @@ import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 
 import java.io.Closeable;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Files;
 import java.sql.*;
@@ -19,7 +20,7 @@ final class UsageStore implements Closeable {
     }
 
     static UsageStore open(Path dataFolder, String h2File, String host, int port, String database,
-                           String username, String password, String parameters) throws SQLException {
+                           String username, String password, String parameters) throws SQLException, IOException {
         HikariConfig cfg = new HikariConfig();
         cfg.setPoolName("MinoCraft-FairPlayRetention");
         cfg.setMaximumPoolSize(4);
