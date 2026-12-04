@@ -18,7 +18,7 @@ export STAGING_GID="$(id -g)"
 
 cleanup() {
   local status=$?
-  "${COMPOSE[@]}" down --remove-orphans >/dev/null 2>&1 || true
+  timeout 30s "${COMPOSE[@]}" down --remove-orphans >/dev/null 2>&1 || true
   rm -rf "$WORK"
   exit "$status"
 }
@@ -79,9 +79,10 @@ timeout 10s docker exec "$CONTAINER" rcon-cli "/fp grant DummyPlayer 30"
 # /fp grant persists the pass and asynchronously updates LuckPerms. Poll briefly
 # for that async transition rather than racing the command response.
 passed=0
-for _ in $(seq 1 30); do
-  output="$(timeout 5s docker exec "$CONTAINER" rcon-cli "/lp user DummyPlayer info" 2>&1 || true)"
-  if printf '%s\n' "$output" | grep -Eiq 'supporter'; then
+transition_deadline=$((SECONDS + 30))
+while (( SECONDS < transition_deadline )); do
+  output="$(timeout 2s docker exec "$CONTAINER" rcon-cli "/lp user DummyPlayer info" 2>&1 || true)"
+  if (( SECONDS < transition_deadline )) && printf '%s\n' "$output" | grep -Eiq 'supporter'; then
     passed=1
     break
   fi
