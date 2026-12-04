@@ -34,7 +34,8 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
     private static final long MINUTE_SECONDS = 60L;
     private final IndiaClock indiaClock = new IndiaClock();
     private final Map<UUID, Long> lastReportAt = new ConcurrentHashMap<>();
-    private final CombatLockout combatLockout = new CombatLockout(300);
+    private CombatLockout combatLockout;
+    private final Map<UUID, PlayerState> stateCache = new ConcurrentHashMap<>();
     private final Set<UUID> notifiedLimit = ConcurrentHashMap.newKeySet();
     private LuckPerms luckPerms;
     private UsageStore store;
@@ -56,6 +57,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         graceMillis = Math.max(0, getConfig().getLong("grace-days", 3)) * 86_400_000L;
         dailyLimitSeconds = Math.max(1, getConfig().getLong("daily-free-minutes", 45)) * MINUTE_SECONDS;
         combatLockMillis = Math.max(1, getConfig().getLong("combat.lock-seconds", 300)) * 1000L;
+        combatLockout = new CombatLockout(Math.max(1, getConfig().getLong("combat.lock-seconds", 300)));
         reportCooldownMillis = Math.max(1, getConfig().getLong("discord.report-cooldown-seconds", 60)) * 1000L;
         trialGroup = getConfig().getString("trial-group", "trial_vip");
         restrictedGroup = getConfig().getString("restricted-group", "restricted");
@@ -116,11 +118,12 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                 LocalDate today = indiaClock.today();
                 PlayerState state = store.loadOrCreate(player.getUniqueId(), indiaClock.millis(), today);
                 Bukkit.getScheduler().runTask(this, () -> {
+                    stateCache.put(player.getUniqueId(), state);
                     if (player.isOnline()) refreshAccess(player, state);
                 });
             } catch (SQLException ex) {
                 getLogger().log(Level.SEVERE, "Could not load player access state for " + player.getUniqueId(), ex);
-                player.sendMessage(ChatColor.RED + "Your access state could not be loaded. Please reconnect later.");
+                Bukkit.getScheduler().runTask(this, () -> { if (player.isOnline()) player.sendMessage(ChatColor.RED + "Your access state could not be loaded. Please reconnect later."); });
             }
         });
     }
@@ -140,6 +143,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                     store.addDailySeconds(id, today, MINUTE_SECONDS);
                     PlayerState after = store.load(id, today);
                     if (after != null) Bukkit.getScheduler().runTask(this, () -> {
+                        stateCache.put(id, after);
                         if (player.isOnline()) {
                             refreshAccess(player, after);
                             if (after.dailyLimitReached(dailyLimitSeconds) && notifiedLimit.add(id)) {
@@ -217,11 +221,20 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
             }
         }
 
-        if (!gatedCommands.contains(command)) return;
+        boolean permissionGated = false;
+        org.bukkit.command.PluginCommand registered = Bukkit.getPluginCommand(command);
+        if (registered != null && registered.getPermission() != null) {
+            permissionGated = gatedPermissions.contains(registered.getPermission());
+        }
+        if (!gatedCommands.contains(command) && !permissionGated) return;
         if (actor.hasPermission(bypassPermission)) return;
 
-        PlayerState state = loadStateFast(actor.getUniqueId());
-        if (state == null) return; // fail open only for storage read errors; report to console.
+        PlayerState state = stateCache.get(actor.getUniqueId());
+        if (state == null) {
+            event.setCancelled(true);
+            actor.sendMessage(ChatColor.RED + "Your access state is still loading. Please try again in a moment.");
+            return;
+        }
         long now = indiaClock.millis();
         boolean allowed = state.inGrace(now, graceMillis) || state.hasPass(now)
                 || !state.dailyLimitReached(dailyLimitSeconds);
@@ -231,14 +244,6 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         }
     }
 
-    private PlayerState loadStateFast(UUID id) {
-        try {
-            return store.load(id, indiaClock.today());
-        } catch (SQLException ex) {
-            getLogger().log(Level.WARNING, "Access check storage read failed; command denied.", ex);
-            return new PlayerState(0L, 0L, dailyLimitSeconds);
-        }
-    }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCombat(EntityDamageByEntityEvent event) {
@@ -321,6 +326,24 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
             return true;
         }
         return false;
+    }
+
+    /** Payment/admin integration entry point. Pass expiry is an absolute epoch-millisecond timestamp. */
+    public void setPassExpiry(UUID playerId, long expiryMillis) {
+        if (playerId == null) return;
+        Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
+            try {
+                store.setPassExpiry(playerId, expiryMillis);
+                PlayerState state = store.load(playerId, indiaClock.today());
+                if (state != null) {
+                    stateCache.put(playerId, state);
+                    Player player = Bukkit.getPlayer(playerId);
+                    if (player != null) Bukkit.getScheduler().runTask(this, () -> refreshAccessIfOnline(player, state));
+                }
+            } catch (SQLException ex) {
+                getLogger().log(Level.SEVERE, "Could not update pass expiry for " + playerId, ex);
+            }
+        });
     }
 
     @Override public void onDisable() {
