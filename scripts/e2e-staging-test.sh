@@ -66,7 +66,8 @@ for spec in "ProtocolLib:ProtocolLib.jar" "AuthMe:AuthMe.jar" "LuckPerms:LuckPer
   plugin="${spec%%:*}"
   jar="${spec#*:}"
   [[ -s "$PLUGIN_DIR/$jar" ]] || { echo "Missing staging plugin JAR: $PLUGIN_DIR/$jar" >&2; exit 1; }
-  if ! unzip -p "$PLUGIN_DIR/$jar" plugin.yml | grep -Eiq "^name:[[:space:]]*${plugin}[[:space:]]*$"; then
+  descriptor="$(unzip -p "$PLUGIN_DIR/$jar" plugin.yml)"
+  if ! grep -Eiq "^name:[[:space:]]*${plugin}[[:space:]]*$" <<<"$descriptor"; then
     echo "Unexpected or missing plugin.yml name in $jar (expected $plugin)." >&2
     exit 1
   fi
@@ -86,7 +87,7 @@ while (( SECONDS - started < 120 )); do
     exit 1
   fi
   if timeout 2s docker exec "$CONTAINER" test -s /data/logs/latest.log 2>/dev/null &&
-     timeout 2s docker exec "$CONTAINER" tail -n 200 /data/logs/latest.log 2>/dev/null | grep -q 'Done ('; then
+     timeout 2s docker exec "$CONTAINER" grep -q 'Done (' /data/logs/latest.log 2>/dev/null; then
     if (( SECONDS - started < 120 )); then
       ready=1
       break
@@ -110,13 +111,13 @@ for jar in ProtocolLib.jar AuthMe.jar LuckPerms.jar FairPlayRetention.jar; do
   fi
 done
 
-if ! docker exec "$CONTAINER" tail -n 300 /data/logs/latest.log | grep -Fq "FairPlayRetention enabled. Storage: embedded H2"; then
+if ! docker exec "$CONTAINER" grep -Fq "FairPlayRetention enabled. Storage: embedded H2" /data/logs/latest.log; then
   echo "FAIL: FairPlayRetention did not confirm embedded H2 startup." >&2
   docker exec "$CONTAINER" tail -n 160 /data/logs/latest.log >&2 || true
   exit 1
 fi
 for plugin in ProtocolLib AuthMe; do
-  if ! docker exec "$CONTAINER" tail -n 400 /data/logs/latest.log | grep -Eiq "Enabling ${plugin}([[:space:]v]|$)"; then
+  if ! docker exec "$CONTAINER" grep -Eiq "Enabling ${plugin}([[:space:]v]|$)" /data/logs/latest.log; then
     echo "FAIL: ${plugin} JAR is present but did not report successful Bukkit enablement." >&2
     echo "Plugin directory:" >&2
     docker exec "$CONTAINER" ls -lh /data/plugins >&2 || true
@@ -154,8 +155,7 @@ while (( SECONDS < transition_deadline )); do
     break
   fi
   if (( SECONDS < transition_deadline )) &&
-     docker exec "$CONTAINER" tail -n 300 /data/logs/latest.log |
-       grep -Fq "LuckPerms supporter group node saved for DummyPlayer"; then
+     docker exec "$CONTAINER" grep -Fq "LuckPerms supporter group node saved for DummyPlayer" /data/logs/latest.log; then
     passed=1
     break
   fi
