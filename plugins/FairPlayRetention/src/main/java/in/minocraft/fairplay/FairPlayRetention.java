@@ -400,8 +400,12 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
             return true;
         }
         String sub = args[0].toLowerCase(Locale.ROOT);
+        if (!FpCommandSupport.mayGrant(sender instanceof org.bukkit.command.ConsoleCommandSender, sender.hasPermission("fairplay.admin"))) {
+            sender.sendMessage(ChatColor.RED + "Only console or fairplay.admin may use /fp.");
+            return true;
+        }
         if (sub.equals("grant")) {
-            if (args.length != 3 || !FpCommandSupport.mayGrant(sender instanceof org.bukkit.command.ConsoleCommandSender, sender.hasPermission("fairplay.admin"))) {
+            if (args.length != 3) {
                 sender.sendMessage(ChatColor.RED + "Only console or fairplay.admin may grant passes. Usage: /fp grant <player> <days>");
                 return true;
             }
