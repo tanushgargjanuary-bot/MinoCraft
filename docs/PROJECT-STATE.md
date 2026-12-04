@@ -16,7 +16,8 @@ The Phase 3 branch contains FairPlayRetention, pinned server/plugin dependencies
 
 - Workflow [47333866222](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47333866222) on commit `7b506bf0ac207da2ca298d17ee7676c9507f3d93`: build passed; staging-e2e failed because the container log did not report ProtocolLib enablement; server-smoke was still running at the time of review.
 - Workflow [47334676218](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47334676218) on an intermediate head: build passed; server-smoke and staging-e2e were cancelled when subsequent branch pushes superseded the run.
-- The follow-up branch changes staging to a single `/data` bind mount, adds plugin descriptor/container visibility checks and richer startup diagnostics. It also records audit events locally and adds missing moderation command roots. **These changes have not yet earned a green full-workflow result.**
+- Workflow [47335128171](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47335128171) on another intermediate head: build passed; server-smoke and staging-e2e were cancelled by subsequent branch pushes.
+- The follow-up branch changes staging to a single `/data` bind mount, adds plugin descriptor/container visibility checks and richer startup diagnostics. It also records audit events locally, adds missing moderation command roots and rejects zero-length staff punishment durations. **These changes have not yet earned a green full-workflow result.**
 - Earlier workflow [47330137866](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47330137866) passed all jobs on commit `b96f2fa25ee088bf088e7bc178c562206a8ee97a`. It is historical evidence only, not proof for current branch head.
 
 Always check GitHub Actions for the exact current PR head before treating CI as green.
