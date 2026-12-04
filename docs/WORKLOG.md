@@ -1,3 +1,12 @@
+## 2026-12-04 — AuthMe live-test coverage review
+
+- **Repository inspection:** Reviewed `scripts/e2e-staging-test.sh`, `docker-compose.staging.yml`, `configs/plugins/AuthMe/security-overrides.yml`, and the staging runbook on `phase-3/operational-readiness`.
+- **Finding:** The Docker E2E downloads AuthMe 5.6.0 legacy and ProtocolLib 5.4.0 and verifies plugin enablement, H2 startup, RCON readiness, and a LuckPerms transition. It does **not** merge or mount the AuthMe security override fragment and does not connect a Minecraft client. Therefore it cannot validate the configured pre-auth restrictions or same-account session isolation.
+- **Staging constraint:** CI's ephemeral Docker runner is not a reachable two-client staging environment. The compose file publishes port 25565, but no external staging host or two-client test setup is configured in the repository.
+- **Change:** Added `docs/authme-live-validation.md` with prerequisites, effective-config checks, a two-client test matrix, pass/fail criteria, and evidence requirements. Updated project state to distinguish plugin-load coverage from live AuthMe security validation.
+- **Not performed:** No live player/client test, no production deployment, and no claim that AuthMe security behaviour has passed.
+- **Next:** Apply the override to the generated AuthMe config on a reachable staging host, verify the effective settings, and execute the documented matrix using two clients behind the same public IP. Then continue Discord failure, disk-quota, and real encrypted restore drills.
+
 # MinoCraft work log
 
 ## 2026-12-04 — ProtocolLib-integrated CI and staging verification
