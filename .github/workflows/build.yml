@@ -42,8 +42,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Install smoke-test utilities
-        run: sudo apt-get update && sudo apt-get install -y jq
       - name: Download FairPlayRetention build artifact
         uses: actions/download-artifact@v4
         with:
