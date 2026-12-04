@@ -117,10 +117,18 @@ final class UsageStore implements Closeable {
     }
 
     synchronized void setPassExpiry(UUID uuid, long expiryMillis) throws SQLException {
-        try (Connection c = dataSource.getConnection(); PreparedStatement p =
-                     c.prepareStatement("UPDATE fpr_players SET pass_expiry_ms=? WHERE uuid=?")) {
-            p.setLong(1, expiryMillis); p.setString(2, uuid.toString());
-            if (p.executeUpdate() == 0) throw new SQLException("Player record missing for pass expiry update");
+        try (Connection c = dataSource.getConnection()) {
+            try (PreparedStatement p = c.prepareStatement("UPDATE fpr_players SET pass_expiry_ms=? WHERE uuid=?")) {
+                p.setLong(1, expiryMillis); p.setString(2, uuid.toString());
+                if (p.executeUpdate() > 0) return;
+            }
+            try (PreparedStatement insert = c.prepareStatement(
+                    "INSERT INTO fpr_players(uuid,first_join_ms,pass_expiry_ms) VALUES(?,?,?)")) {
+                insert.setString(1, uuid.toString());
+                insert.setLong(2, System.currentTimeMillis());
+                insert.setLong(3, expiryMillis);
+                insert.executeUpdate();
+            }
         }
     }
 
