@@ -46,6 +46,36 @@ final class UsageStore implements Closeable {
         return new UsageStore(new HikariDataSource(cfg));
     }
 
+    static UsageStore openWithUrl(Path dataFolder, String h2File, String jdbcUrl,
+                                   String username, String password) throws SQLException, IOException {
+        HikariConfig cfg = new HikariConfig();
+        cfg.setPoolName("MinoCraft-FairPlayRetention");
+        cfg.setMaximumPoolSize(4);
+        cfg.setMinimumIdle(1);
+        cfg.setConnectionTimeout(10000);
+        cfg.setValidationTimeout(5000);
+        if (present(jdbcUrl)) {
+            String normalizedUrl = jdbcUrl.trim();
+            cfg.setJdbcUrl(normalizedUrl);
+            if (present(username)) cfg.setUsername(username);
+            if (present(password)) cfg.setPassword(password);
+            if (normalizedUrl.startsWith("jdbc:mysql:")) {
+                cfg.setDriverClassName("com.mysql.cj.jdbc.Driver");
+            } else {
+                throw new SQLException("Only jdbc:mysql URLs are supported by secrets.yml; leave mysql-url blank for H2.");
+            }
+        } else {
+            Path configured = Path.of(h2File == null || h2File.isBlank() ? "data/fairplay-retention" : h2File);
+            if (!configured.isAbsolute()) configured = dataFolder.resolve(configured);
+            if (configured.getParent() != null) Files.createDirectories(configured.getParent());
+            String file = configured.toAbsolutePath().toString().replace("\\", "/");
+            cfg.setJdbcUrl("jdbc:h2:file:" + file + ";DB_CLOSE_ON_EXIT=FALSE");
+            cfg.setDriverClassName("org.h2.Driver");
+        }
+        cfg.setAutoCommit(true);
+        return new UsageStore(new HikariDataSource(cfg));
+    }
+
     private static boolean present(String value) { return value != null && !value.isBlank(); }
 
     private void initialize() throws SQLException {
