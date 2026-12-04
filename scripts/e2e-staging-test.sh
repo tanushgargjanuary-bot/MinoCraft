@@ -15,6 +15,7 @@ export STAGING_PLUGINS_DIR="$PLUGIN_DIR"
 export STAGING_SERVER_DIR="$SERVER_DIR"
 export STAGING_UID="$(id -u)"
 export STAGING_GID="$(id -g)"
+export STAGING_RCON_PASSWORD="${STAGING_RCON_PASSWORD:-minocraft-staging-rcon-only}"
 
 cleanup() {
   local status=$?
@@ -29,7 +30,7 @@ rcon_command() {
   local attempts="${2:-5}"
   local attempt output
   for ((attempt = 1; attempt <= attempts; attempt++)); do
-    if output="$(timeout 5s docker exec "$CONTAINER" rcon-cli "$command" 2>&1)"; then
+    if output="$(timeout 5s docker exec "$CONTAINER" rcon-cli --host 127.0.0.1 --port 25575 --password "$STAGING_RCON_PASSWORD" "$command" 2>&1)"; then
       printf '%s\n' "$output"
       return 0
     fi
@@ -88,15 +89,7 @@ if ! docker exec "$CONTAINER" tail -n 300 /data/logs/latest.log | grep -Fq "Fair
 fi
 
 echo "Server ready with H2; waiting for the RCON listener..."
-rcon_ready=0
-for _ in $(seq 1 15); do
-  if timeout 2s docker exec "$CONTAINER" rcon-cli "list" >/dev/null 2>&1; then
-    rcon_ready=1
-    break
-  fi
-  sleep 1
-done
-if [[ "$rcon_ready" -ne 1 ]]; then
+if ! rcon_command "list" 8 >/dev/null; then
   echo "FAIL: RCON did not become ready after the server reached Done." >&2
   docker exec "$CONTAINER" tail -n 160 /data/logs/latest.log >&2 || true
   exit 1
