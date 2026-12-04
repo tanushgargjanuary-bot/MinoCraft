@@ -1,0 +1,4 @@
+# Merge the link entry into the existing DiscordSRV config.yml Channels map.
+# Preserve the existing global/status/join/leave channel mappings.
+Channels:
+  link: "REPLACE_WITH_PRIVATE_STAFF_LINK_CHANNEL_ID"
