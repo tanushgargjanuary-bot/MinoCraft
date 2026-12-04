@@ -42,8 +42,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
     private HttpClient http;
     private long graceMillis;
     private long dailyLimitSeconds;
-    private long combatLockMillis;
-    private long reportCooldownMillis;
+        private long reportCooldownMillis;
     private String trialGroup, restrictedGroup, passGroup;
     private String bypassPermission;
     private List<String> gatedCommands, moderationCommands;
@@ -56,8 +55,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         reloadConfig();
         graceMillis = Math.max(0, getConfig().getLong("grace-days", 3)) * 86_400_000L;
         dailyLimitSeconds = Math.max(1, getConfig().getLong("daily-free-minutes", 45)) * MINUTE_SECONDS;
-        combatLockMillis = Math.max(1, getConfig().getLong("combat.lock-seconds", 300)) * 1000L;
-        combatLockout = new CombatLockout(Math.max(1, getConfig().getLong("combat.lock-seconds", 300)));
+                combatLockout = new CombatLockout(Math.max(1, getConfig().getLong("combat.lock-seconds", 300)));
         reportCooldownMillis = Math.max(1, getConfig().getLong("discord.report-cooldown-seconds", 60)) * 1000L;
         trialGroup = getConfig().getString("trial-group", "trial_vip");
         restrictedGroup = getConfig().getString("restricted-group", "restricted");
@@ -221,13 +219,10 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
             }
         }
 
-        boolean permissionGated = false;
-        org.bukkit.command.PluginCommand registered = Bukkit.getPluginCommand(command);
-        if (registered != null && registered.getPermission() != null) {
-            permissionGated = gatedPermissions.contains(registered.getPermission());
-        }
-        if (!gatedCommands.contains(command) && !permissionGated) return;
-        if (actor.hasPermission(bypassPermission)) return;
+        if (!gatedCommands.contains(command)) return;
+        boolean permissionGranted = actor.hasPermission(bypassPermission)
+                || gatedPermissions.stream().anyMatch(actor::hasPermission);
+        if (permissionGranted) return;
 
         PlayerState state = stateCache.get(actor.getUniqueId());
         if (state == null) {
