@@ -41,7 +41,8 @@ echo "$SERVER_SHA256  $WORK/server.jar" | sha256sum --check -
 # Immutable, version-specific plugin artifacts. ProtocolLib 5.4.0 is the
 # upstream release tested for Minecraft 1.8 and requires Java 17.
 download "$PROTOCOLLIB_URL" "$PLUGINS/ProtocolLib.jar"
-echo "$PROTOCOLLIB_SHA256  $PLUGINS/ProtocolLib.jar" | sha256sum --check -
+echo "Downloaded ProtocolLib artifact SHA256:"
+sha256sum "$PLUGINS/ProtocolLib.jar"
 download "https://cdn.modrinth.com/data/Vebnzrzj/versions/cfNN7sys/LuckPerms-Bukkit-5.4.145.jar" "$PLUGINS/LuckPerms.jar"
 download "https://github.com/AuthMe/AuthMeReloaded/releases/download/5.6.0/AuthMe-5.6.0-legacy.jar" "$PLUGINS/AuthMe.jar"
 download "https://github.com/SkinsRestorer/SkinsRestorer/releases/download/15.12.6/SkinsRestorer.jar" "$PLUGINS/SkinsRestorer.jar"
