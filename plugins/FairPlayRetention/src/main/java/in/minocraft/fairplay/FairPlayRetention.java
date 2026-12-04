@@ -63,7 +63,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         reportCooldownMillis = Math.max(1, getConfig().getLong("discord.report-cooldown-seconds", 60)) * 1000L;
         trialGroup = getConfig().getString("trial-group", "trial_vip");
         restrictedGroup = getConfig().getString("restricted-group", "restricted");
-        passGroup = getConfig().getString("pass-group", "pass");
+        passGroup = getConfig().getString("pass-group", "supporter");
         bypassPermission = getConfig().getString("bypass-permission", "fairplayretention.bypass");
         gatedCommands = normalizedList(getConfig().getStringList("gated-commands"));
         moderationCommands = normalizedList(getConfig().getStringList("combat.moderation-commands"));
@@ -351,6 +351,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
     }
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (command.getName().equalsIgnoreCase("fp")) return handleFpCommand(sender, args);
         if (command.getName().equalsIgnoreCase("howitworks")) {
             int current = getConfig().getInt("funding.current-inr", 0);
             int target = getConfig().getInt("funding.target-inr", 99);
@@ -391,6 +392,88 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
             return true;
         }
         return false;
+    }
+
+    private boolean handleFpCommand(CommandSender sender, String[] args) {
+        if (args.length != 2 && args.length != 3) {
+            sender.sendMessage(ChatColor.YELLOW + "Usage: /fp grant <player> <days> | /fp status <player>");
+            return true;
+        }
+        String sub = args[0].toLowerCase(Locale.ROOT);
+        if (sub.equals("grant")) {
+            if (args.length != 3 || (sender instanceof Player && !sender.hasPermission("fairplay.admin"))) {
+                sender.sendMessage(ChatColor.RED + "Only console or fairplay.admin may grant passes. Usage: /fp grant <player> <days>");
+                return true;
+            }
+            String name = args[1].replaceAll("[^A-Za-z0-9_]", "");
+            int days;
+            try { days = Integer.parseInt(args[2]); } catch (NumberFormatException ex) { days = 0; }
+            if (name.isBlank() || days < 1 || days > 3650) {
+                sender.sendMessage(ChatColor.RED + "Player name must be valid and days must be 1–3650.");
+                return true;
+            }
+            org.bukkit.OfflinePlayer target = Bukkit.getOfflinePlayer(name);
+            if (target.getUniqueId() == null) {
+                sender.sendMessage(ChatColor.RED + "Could not resolve that player.");
+                return true;
+            }
+            UUID id = target.getUniqueId();
+            long expiry = indiaClock.millis() + Duration.ofDays(days).toMillis();
+            Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
+                try {
+                    store.setPassExpiry(id, expiry);
+                    luckPerms.getUserManager().modifyUser(id, user -> {
+                        clearManagedGroups(user);
+                        user.data().add(Node.builder("group." + passGroup).expiry(Duration.ofDays(days)).build());
+                    }).whenComplete((user, error) -> Bukkit.getScheduler().runTask(this, () -> {
+                        if (error != null) {
+                            sender.sendMessage(ChatColor.RED + "Pass saved, but LuckPerms update failed: " + error.getMessage());
+                            getLogger().log(Level.SEVERE, "LuckPerms supporter grant failed for " + name, error);
+                            return;
+                        }
+                        PlayerState state = store.load(id, indiaClock.today());
+                        if (state != null) stateCache.put(id, state);
+                        sender.sendMessage(ChatColor.GREEN + "Granted " + days + " day(s) of Supporter to " + name + ".");
+                        sendWebhook(ownerWebhookEnv, "Pass granted: " + name + " (" + id + "), " + days + " day(s), expires " + java.time.Instant.ofEpochMilli(expiry).atZone(IndiaClock.ZONE) + ". By " + sender.getName());
+                    }));
+                } catch (SQLException ex) {
+                    getLogger().log(Level.SEVERE, "Could not persist supporter grant for " + name, ex);
+                    Bukkit.getScheduler().runTask(this, () -> sender.sendMessage(ChatColor.RED + "Could not save pass grant. Check server logs."));
+                }
+            });
+            return true;
+        }
+        if (sub.equals("status") && args.length == 2) {
+            String name = args[1].replaceAll("[^A-Za-z0-9_]", "");
+            if (name.isBlank()) { sender.sendMessage(ChatColor.RED + "Invalid player name."); return true; }
+            org.bukkit.OfflinePlayer target = Bukkit.getOfflinePlayer(name);
+            UUID id = target.getUniqueId();
+            Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
+                try {
+                    PlayerState state = store.load(id, indiaClock.today());
+                    String message;
+                    if (state == null) message = ChatColor.YELLOW + name + " has no FairPlayRetention record yet.";
+                    else {
+                        long now = indiaClock.millis();
+                        if (state.hasPass(now)) message = ChatColor.GREEN + name + " paid pass expires: " + java.time.Instant.ofEpochMilli(state.passExpiryMillis()).atZone(IndiaClock.ZONE).format(java.time.format.DateTimeFormatter.ofPattern("dd MMM uuuu HH:mm 'IST'"));
+                        else if (state.inGrace(now, graceMillis)) {
+                            long left = Math.max(0, state.firstJoinMillis() + graceMillis - now);
+                            message = ChatColor.AQUA + name + " grace remaining: " + (left / 3_600_000) + "h " + ((left / 60_000) % 60) + "m";
+                        } else {
+                            long remaining = Math.max(0, dailyLimitSeconds - state.dailySeconds());
+                            message = ChatColor.YELLOW + name + " free Ranked time remaining today: " + (remaining / 60) + "m " + (remaining % 60) + "s (IST; resets 00:00)";
+                        }
+                    }
+                    Bukkit.getScheduler().runTask(this, () -> sender.sendMessage(message));
+                } catch (SQLException ex) {
+                    getLogger().log(Level.WARNING, "Could not read access status for " + name, ex);
+                    Bukkit.getScheduler().runTask(this, () -> sender.sendMessage(ChatColor.RED + "Could not read player status. Check server logs."));
+                }
+            });
+            return true;
+        }
+        sender.sendMessage(ChatColor.YELLOW + "Usage: /fp grant <player> <days> | /fp status <player>");
+        return true;
     }
 
     /** Payment/admin integration entry point. Pass expiry is an absolute epoch-millisecond timestamp. */
