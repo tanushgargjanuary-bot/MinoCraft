@@ -23,7 +23,7 @@
 
 ## Phase 3: operational security
 
-- [ ] Verify the pinned ProtocolLib 5.4.0 release asset (SHA256 ee2e7ab9b5386f2d103081c4d108e61b1035df2ca692b53d6e2409fb1f5cacc) loads on PandaSpigot 1.8.8/Java 17 with AuthMe 5.6.0 legacy. The official Spigot resource lists Minecraft 1.8 among tested major versions; MinoCraft CI smoke and Docker staging must pass before production use.
+- [ ] Verify the pinned ProtocolLib 5.4.0 release asset (SHA256 ee2e7ab9b5386f2d103081c4d108e61b1035df2ca692b53d6e2409fb1f5caccf) loads on PandaSpigot 1.8.8/Java 17 with AuthMe 5.6.0 legacy. The official Spigot resource lists Minecraft 1.8 among tested major versions; MinoCraft CI smoke and Docker staging must pass before production use.
 - [ ] Merge AuthMe overrides into the generated 5.6.0 config; confirm reusable sessions are disabled, ForceSingleSession is enabled, and inventory/tab-completion protection is active.
 - [ ] Verify unauthenticated players cannot move, chat, execute non-auth commands, tab-complete, pick up items, open inventories or interact with containers.
 - [ ] Test two clients behind the same public IP; confirm a second client cannot inherit an authenticated session.
