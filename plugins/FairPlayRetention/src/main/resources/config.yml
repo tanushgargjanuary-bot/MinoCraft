@@ -1,11 +1,59 @@
-free-ranked-minutes-per-day: 50
+# Daily access clock is fixed to India Standard Time.
+timezone: Asia/Kolkata
+daily-free-minutes: 45
 grace-days: 3
-free-group: default
+trial-group: trial_vip
 restricted-group: restricted
 pass-group: pass
+default-group: default
+
+# These commands are blocked for restricted users. Do not add commands needed
+# to access unranked modes. Leading slash is optional.
+gated-commands:
+  - ranked
+  - rematch
+  - spectate
+
+# Optional permission nodes also gated after free time is exhausted.
+gated-permissions:
+  - fairplayretention.ranked
+  - fairplayretention.rematch
+  - fairplayretention.spectate
+
+storage:
+  mysql:
+    host: ""
+    port: 3306
+    database: ""
+    username: ""
+    password: ""
+    parameters: "useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata"
+  # Used automatically when any required MySQL field is blank.
+  h2-file: "data/fairplay-retention"
+
+combat:
+  lock-seconds: 300
+  moderation-commands:
+    - freeze
+    - mute
+    - warn
+    - kick
+
 discord:
-  funding-monthly-target-inr: 99
-  funding-current-inr: 0
-ranked-session-integration-enabled: false
-staff-combat-lock-seconds: 300
-report-cooldown-seconds: 60
+  owner-webhook-env: FAIRPLAY_OWNER_WEBHOOK
+  staff-webhook-env: FAIRPLAY_STAFF_WEBHOOK
+  report-cooldown-seconds: 60
+
+funding:
+  current-inr: 0
+  target-inr: 99
+
+howitworks:
+  lines:
+    - "&bMinoCraft &8| &fFair PvP, no paid combat advantage."
+    - "&7Combat and core hotbar layouts are free for everyone."
+    - "&7New players receive 3 days of trial access."
+    - "&7After the trial, free players receive 45 minutes of Ranked play daily."
+    - "&7Unranked modes remain available after the daily allowance."
+    - "&7Pass purchases fund hosting and convenience features only."
+    - "&eHosting support: &a₹{funding_current} &7/ &a₹{funding_target} &7per month."
