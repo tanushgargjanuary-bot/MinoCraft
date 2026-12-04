@@ -97,7 +97,11 @@ timeout 10s docker exec "$CONTAINER" rcon-cli "fp grant DummyPlayer 30"
 passed=0
 transition_deadline=$((SECONDS + 30))
 while (( SECONDS < transition_deadline )); do
-  output="$(timeout 2s docker exec "$CONTAINER" rcon-cli "lp user DummyPlayer info" 2>&1 || true)"
+  # LuckPerms resolves user info asynchronously; keep one RCON session open briefly so its reply arrives.
+  output="$(
+    { printf 'lp user DummyPlayer info\\n'; sleep 2; } |
+      timeout 5s docker exec -i "$CONTAINER" rcon-cli 2>&1 || true
+  )"
   if (( SECONDS < transition_deadline )) && printf '%s\n' "$output" | grep -Eiq 'supporter'; then
     passed=1
     break
