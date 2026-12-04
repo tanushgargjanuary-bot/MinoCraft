@@ -1,4 +1,4 @@
-# FairPlayRetention 0.2.0
+# FairPlayRetention 0.3.0
 
 Java 17 plugin targeting Spigot API 1.8.8 and LuckPerms API 5.4. It has no StrikePractice, Duels, or other PvP plugin API dependency.
 
