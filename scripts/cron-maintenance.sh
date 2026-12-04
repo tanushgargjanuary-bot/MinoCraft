@@ -4,19 +4,20 @@ set -Eeuo pipefail
 # Pterodactyl cron command: bash /home/container/scripts/cron-maintenance.sh
 ROOT="${SERVER_ROOT:-/home/container}"
 LOG_DIR="${LOG_DIR:-$ROOT/logs}"
-BACKUP_DIR="${BACKUP_DIR:-$ROOT/backups}"
 
-for dir in "$LOG_DIR" "$BACKUP_DIR"; do
-  case "$dir" in
-    "$ROOT"/*) ;;
-    *) echo "Refusing to operate outside SERVER_ROOT: $dir" >&2; exit 1 ;;
-  esac
-done
+case "$LOG_DIR" in
+  "$ROOT"/*) ;;
+  *) echo "Refusing to operate outside SERVER_ROOT: $LOG_DIR" >&2; exit 1 ;;
+esac
+[[ -d "$ROOT" ]] || { echo "Server root not found: $ROOT" >&2; exit 1; }
+command -v flock >/dev/null || { echo "flock is required" >&2; exit 1; }
+exec 9>"$ROOT/.cleanup.lock"
+flock -n 9 || { echo "Maintenance already running."; exit 0; }
 
-# Purge first: compressing an old file changes its mtime and would otherwise extend retention.
-# latest.log is the active file and is always preserved.
+# Keep the active log. Purge very old logs before compression so gzip does not
+# refresh their mtime and accidentally extend retention.
 if [[ -d "$LOG_DIR" ]]; then
-  find "$LOG_DIR" -type f ! -name 'latest.log' -mmin +7200 -exec rm -f -- {} +
+  find "$LOG_DIR" -type f ! -name 'latest.log' -mmin +7200 -print -delete
   find "$LOG_DIR" -type f -name '*.log' ! -name 'latest.log' -mmin +1440 -print0 |
     while IFS= read -r -d '' file; do
       gzip -f -- "$file"
@@ -24,8 +25,6 @@ if [[ -d "$LOG_DIR" ]]; then
   find "$LOG_DIR" -mindepth 1 -type d -empty -exec rmdir -- {} +
 fi
 
-# Backups older than five days are intentionally purged to respect the 5GB quota.
-if [[ -d "$BACKUP_DIR" ]]; then
-  find "$BACKUP_DIR" -type f -mmin +7200 -exec rm -f -- {} +
-  find "$BACKUP_DIR" -mindepth 1 -type d -empty -exec rmdir -- {} +
-fi
+# Never prune backups from the routine cron job. Run backup-encrypted.sh during
+# a clean shutdown; that script prunes only after a new encrypted backup exists.
+echo "Log maintenance complete. Backup retention is handled by backup-encrypted.sh."
