@@ -401,14 +401,14 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         }
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (sub.equals("grant")) {
-            if (args.length != 3 || (sender instanceof Player && !sender.hasPermission("fairplay.admin"))) {
+            if (args.length != 3 || !FpCommandSupport.mayGrant(sender instanceof org.bukkit.command.ConsoleCommandSender, sender.hasPermission("fairplay.admin"))) {
                 sender.sendMessage(ChatColor.RED + "Only console or fairplay.admin may grant passes. Usage: /fp grant <player> <days>");
                 return true;
             }
             String name = args[1].replaceAll("[^A-Za-z0-9_]", "");
             int days;
             try { days = Integer.parseInt(args[2]); } catch (NumberFormatException ex) { days = 0; }
-            if (name.isBlank() || days < 1 || days > 3650) {
+            if (name.isBlank() || !FpCommandSupport.validDays(days)) {
                 sender.sendMessage(ChatColor.RED + "Player name must be valid and days must be 1–3650.");
                 return true;
             }
@@ -451,19 +451,10 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
             Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
                 try {
                     PlayerState state = store.load(id, indiaClock.today());
-                    String message;
-                    if (state == null) message = ChatColor.YELLOW + name + " has no FairPlayRetention record yet.";
-                    else {
-                        long now = indiaClock.millis();
-                        if (state.hasPass(now)) message = ChatColor.GREEN + name + " paid pass expires: " + java.time.Instant.ofEpochMilli(state.passExpiryMillis()).atZone(IndiaClock.ZONE).format(java.time.format.DateTimeFormatter.ofPattern("dd MMM uuuu HH:mm 'IST'"));
-                        else if (state.inGrace(now, graceMillis)) {
-                            long left = Math.max(0, state.firstJoinMillis() + graceMillis - now);
-                            message = ChatColor.AQUA + name + " grace remaining: " + (left / 3_600_000) + "h " + ((left / 60_000) % 60) + "m";
-                        } else {
-                            long remaining = Math.max(0, dailyLimitSeconds - state.dailySeconds());
-                            message = ChatColor.YELLOW + name + " free Ranked time remaining today: " + (remaining / 60) + "m " + (remaining % 60) + "s (IST; resets 00:00)";
-                        }
-                    }
+                    long now = indiaClock.millis();
+                    String status = FpCommandSupport.status(name, state, now, graceMillis, dailyLimitSeconds);
+                    String message = (state != null && state.hasPass(now) ? ChatColor.GREEN
+                            : state != null && state.inGrace(now, graceMillis) ? ChatColor.AQUA : ChatColor.YELLOW) + status;
                     Bukkit.getScheduler().runTask(this, () -> sender.sendMessage(message));
                 } catch (SQLException ex) {
                     getLogger().log(Level.WARNING, "Could not read access status for " + name, ex);
