@@ -19,6 +19,9 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.server.ServerCommandEvent;
 import org.bukkit.entity.Projectile;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.configuration.file.YamlConfiguration;
+
+import java.io.File;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -51,7 +54,10 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
     private String bypassPermission;
     private List<String> gatedCommands, moderationCommands;
     private List<String> gatedPermissions;
-    private String ownerWebhookEnv, staffWebhookEnv;
+    private String ownerWebhookUrl, staffWebhookUrl;
+    private final AtomicLong webhookNextAllowedAtNanos = new AtomicLong();
+    private final AtomicLong webhookBackoffUntilNanos = new AtomicLong();
+    private final AtomicLong webhookFailureCount = new AtomicLong();
     private int taskId = -1;
 
     @Override public void onEnable() {
@@ -68,8 +74,14 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         gatedCommands = normalizedList(getConfig().getStringList("gated-commands"));
         moderationCommands = normalizedList(getConfig().getStringList("combat.moderation-commands"));
         gatedPermissions = getConfig().getStringList("gated-permissions");
-        ownerWebhookEnv = getConfig().getString("discord.owner-webhook-env", "FAIRPLAY_OWNER_WEBHOOK");
-        staffWebhookEnv = getConfig().getString("discord.staff-webhook-env", "FAIRPLAY_STAFF_WEBHOOK");
+        File secretsFile = new File(getDataFolder(), "secrets.yml");
+        YamlConfiguration secrets = secretsFile.isFile()
+                ? YamlConfiguration.loadConfiguration(secretsFile) : new YamlConfiguration();
+        if (!secretsFile.isFile()) {
+            getLogger().info("secrets.yml not found; using embedded H2 and environment webhook fallbacks.");
+        }
+        ownerWebhookUrl = firstNonBlank(secrets.getString("discord-owner-webhook"), System.getenv("FAIRPLAY_OWNER_WEBHOOK"));
+        staffWebhookUrl = firstNonBlank(secrets.getString("discord-staff-webhook"), System.getenv("FAIRPLAY_STAFF_WEBHOOK"));
 
         try {
             luckPerms = LuckPermsProvider.get();
@@ -80,15 +92,12 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         }
 
         try {
-            String base = "storage.mysql.";
-            store = UsageStore.open(getDataFolder().toPath(),
+            String mysqlUrl = secrets.getString("mysql-url", "").trim();
+            String mysqlUsername = secrets.getString("mysql-username", "").trim();
+            String mysqlPassword = secrets.getString("mysql-password", "");
+            store = UsageStore.openWithUrl(getDataFolder().toPath(),
                     getConfig().getString("storage.h2-file", "data/fairplay-retention"),
-                    getConfig().getString(base + "host", ""),
-                    getConfig().getInt(base + "port", 3306),
-                    getConfig().getString(base + "database", ""),
-                    getConfig().getString(base + "username", ""),
-                    getConfig().getString(base + "password", ""),
-                    getConfig().getString(base + "parameters", ""));
+                    mysqlUrl, mysqlUsername, mysqlPassword);
         } catch (Exception ex) {
             getLogger().log(Level.SEVERE, "Could not initialize MySQL or embedded H2 storage.", ex);
             Bukkit.getPluginManager().disablePlugin(this);
@@ -99,7 +108,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(this, this);
         taskId = Bukkit.getScheduler().scheduleSyncRepeatingTask(this, this::tickOnlinePlayers, 1200L, 1200L);
         getLogger().info("FairPlayRetention enabled. Storage: "
-                + (getConfig().getString("storage.mysql.host", "").isBlank() ? "embedded H2" : "MySQL")
+                + (secrets.getString("mysql-url", "").isBlank() ? "embedded H2" : "MySQL")
                 + "; timezone: Asia/Kolkata.");
     }
 
@@ -275,7 +284,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                 default -> "Punishment command blocked.";
             };
             actor.sendMessage(ChatColor.RED + reason);
-            sendWebhook(staffWebhookEnv, "BLOCKED punishment command by " + actor.getName() + ": /" + raw + " (" + reason + ")");
+            sendWebhook("FAIRPLAY_STAFF_WEBHOOK", "BLOCKED punishment command by " + actor.getName() + ": /" + raw + " (" + reason + ")");
             return;
         }
         int colon = command.lastIndexOf(':');
@@ -345,9 +354,24 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                 || player.hasPermission("fairplay.staff.helper") || player.hasPermission("fairplay.staff.mod");
     }
 
-    private void sendWebhook(String envName, String message) {
-        String url = System.getenv(envName);
+    private String firstNonBlank(String preferred, String fallback) {
+        return preferred != null && !preferred.isBlank() ? preferred.trim()
+                : fallback == null ? "" : fallback.trim();
+    }
+
+    private void sendWebhook(String target, String message) {
+        String url = "FAIRPLAY_OWNER_WEBHOOK".equals(target) ? ownerWebhookUrl : staffWebhookUrl;
         if (url == null || url.isBlank() || http == null) return;
+
+        // One shared 4 req/s ceiling for both webhooks. Messages are dropped, never queued.
+        long now = System.nanoTime();
+        if (now < webhookBackoffUntilNanos.get()) return;
+        while (true) {
+            long next = webhookNextAllowedAtNanos.get();
+            if (now < next) return;
+            if (webhookNextAllowedAtNanos.compareAndSet(next, now + Duration.ofMillis(250).toNanos())) break;
+        }
+
         String payload = "{\"content\":\"" + jsonEscape(message) + "\"}";
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(url))
@@ -357,14 +381,29 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                     .build();
             http.sendAsync(request, HttpResponse.BodyHandlers.discarding())
                     .thenAccept(response -> {
-                        if (response.statusCode() >= 300) getLogger().warning("Discord webhook returned HTTP " + response.statusCode());
+                        if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                            webhookFailureCount.set(0);
+                            return;
+                        }
+                        long failures = Math.min(6, webhookFailureCount.incrementAndGet());
+                        long retryAfter = response.headers().firstValue("Retry-After")
+                                .map(value -> { try { return Math.max(1L, Long.parseLong(value)); }
+                                    catch (NumberFormatException ignored) { return 0L; } }).orElse(0L);
+                        long delaySeconds = retryAfter > 0 ? retryAfter : Math.min(60L, 1L << failures);
+                        webhookBackoffUntilNanos.set(System.nanoTime() + Duration.ofSeconds(delaySeconds).toNanos());
+                        getLogger().warning("Discord webhook returned HTTP " + response.statusCode()
+                                + "; dropping messages for " + delaySeconds + "s.");
                     })
                     .exceptionally(error -> {
-                        getLogger().warning("Discord webhook delivery failed: " + error.getMessage());
+                        long failures = Math.min(6, webhookFailureCount.incrementAndGet());
+                        long delaySeconds = Math.min(60L, 1L << failures);
+                        webhookBackoffUntilNanos.set(System.nanoTime() + Duration.ofSeconds(delaySeconds).toNanos());
+                        getLogger().warning("Discord webhook delivery failed; dropping messages for "
+                                + delaySeconds + "s: " + error.getMessage());
                         return null;
                     });
         } catch (IllegalArgumentException ex) {
-            getLogger().warning("Invalid Discord webhook URL in environment variable " + envName);
+            getLogger().warning("Invalid Discord webhook URL in secrets.yml.");
         }
     }
 
@@ -409,7 +448,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                 return true;
             }
             lastReportAt.put(player.getUniqueId(), now);
-            sendWebhook(ownerWebhookEnv, "Player report from " + player.getName()
+            sendWebhook("FAIRPLAY_OWNER_WEBHOOK", "Player report from " + player.getName()
                     + " against " + target + ": " + reason);
             player.sendMessage(ChatColor.GREEN + "Report sent to the staff team.");
             return true;
