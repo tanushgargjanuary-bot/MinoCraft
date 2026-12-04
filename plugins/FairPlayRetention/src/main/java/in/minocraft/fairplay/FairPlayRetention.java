@@ -385,7 +385,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8))
                     .build();
-            http.sendAsync(request, HttpResponse.BodyHandlers.discarding())
+            http.sendAsync(request, HttpResponse.BodyHandlers.ofString())
                     .thenAccept(response -> {
                         if (response.statusCode() >= 200 && response.statusCode() < 300) {
                             webhookFailureCount.set(0);
@@ -393,14 +393,22 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                             return;
                         }
                         long failures = Math.min(6, webhookFailureCount.incrementAndGet());
-                        long retryAfter = response.headers().firstValue("Retry-After")
-                                .map(value -> { try { return Math.max(1L, Long.parseLong(value)); }
-                                    catch (NumberFormatException ignored) { return 0L; } }).orElse(0L);
-                        long delaySeconds = retryAfter > 0 ? retryAfter : Math.min(60L, 1L << failures);
-                        webhookBackoffUntilNanos.set(System.nanoTime() + Duration.ofSeconds(delaySeconds).toNanos());
+                        String retryAfterValue = response.headers().firstValue("Retry-After").orElse("");
+                        if (retryAfterValue.isBlank()) {
+                            retryAfterValue = response.headers().firstValue("X-RateLimit-Reset-After").orElse("");
+                        }
+                        if (retryAfterValue.isBlank()) {
+                            java.util.regex.Matcher matcher = java.util.regex.Pattern
+                                    .compile("\\\"retry_after\\\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)")
+                                    .matcher(response.body() == null ? "" : response.body());
+                            if (matcher.find()) retryAfterValue = matcher.group(1);
+                        }
+                        long retryAfterMillis = parseRetryAfterMillis(retryAfterValue);
+                        long delayMillis = retryAfterMillis > 0 ? retryAfterMillis : Math.min(60_000L, 1000L << failures);
+                        webhookBackoffUntilNanos.set(System.nanoTime() + Duration.ofMillis(delayMillis).toNanos());
                         webhookInFlight.set(false);
                         getLogger().warning("Discord webhook returned HTTP " + response.statusCode()
-                                + "; dropping messages for " + delaySeconds + "s.");
+                                + "; dropping messages for " + delayMillis + "ms.");
                     })
                     .exceptionally(error -> {
                         long failures = Math.min(6, webhookFailureCount.incrementAndGet());
@@ -414,6 +422,17 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         } catch (RuntimeException ex) {
             webhookInFlight.set(false);
             getLogger().warning("Invalid Discord webhook URL in secrets.yml.");
+        }
+    }
+
+    private long parseRetryAfterMillis(String value) {
+        if (value == null || value.isBlank()) return 0L;
+        try {
+            double seconds = Double.parseDouble(value.trim());
+            if (!Double.isFinite(seconds) || seconds <= 0.0d) return 0L;
+            return Math.min(120_000L, Math.max(1L, (long) Math.ceil(seconds * 1000.0d)));
+        } catch (NumberFormatException ignored) {
+            return 0L;
         }
     }
 
