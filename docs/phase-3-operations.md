@@ -10,7 +10,7 @@ Do not grant staff permissions based on a Minecraft name, skin, Discord display 
 
 ### Discord delivery and rate limits
 
-FairPlayRetention's webhook sender has a shared 4-request/second ceiling, allows one in-flight request, and uses bounded exponential backoff when delivery fails. It deliberately drops messages instead of building an unbounded queue on a low-memory host. Therefore Discord audit delivery is best-effort, not a durable audit log. Keep server logs and database backups as the authoritative local records, and test 429/5xx/timeout behavior before launch. DiscordSRV console forwarding should be limited to errors; keep report and staff channels separate and private.
+FairPlayRetention's webhook sender has a shared 4-request/second ceiling, allows one in-flight request, and uses bounded backoff when delivery fails. It deliberately drops messages instead of building an unbounded queue on a low-memory host. Therefore Discord audit delivery is best-effort, not a durable audit log. Keep server logs and database backups as the authoritative local records, and test 429/5xx/timeout behavior before launch. DiscordSRV console forwarding should be limited to errors; keep report and staff channels separate and private.
 
 ### Disk quota and backups
 
@@ -26,9 +26,11 @@ AGE_RECIPIENT='age1...' \
 bash /home/container/scripts/backup-encrypted.sh
 ```
 
-The script refuses to run without an explicit stopped-state flag, an absolute destination outside the server root, an age recipient and sufficient destination free space. It validates the tar.gz stream before encryption and publishes the encrypted archive atomically. It prunes old encrypted archives only after a new archive has been published. Restore tests must decrypt and extract into an isolated staging directory; do not test restore over production data.
+The script requires an explicit operator-supplied stopped-state assertion; it cannot independently prove the Java process has exited. Set `SERVER_STOPPED=true` only after verifying a clean stop. It also requires an absolute destination outside the server root and on a separate filesystem, an age recipient and sufficient destination free space. It sets `umask 077` so the temporary plaintext archive is owner-only, validates the tar.gz stream, rejects timestamp collisions, and publishes the encrypted archive atomically. It prunes old encrypted archives only after a new archive has been published. Restore tests must decrypt and extract into an isolated staging directory; do not test restore over production data.
 
-Routine `scripts/cron-maintenance.sh` only rotates old logs and preserves `latest.log`. It never prunes backups. Schedule backups during a maintenance window with the server fully stopped; do not set `SERVER_STOPPED=true` while Java is running. If the backup volume is unavailable or full, the backup fails closed and the previous snapshots remain.
+Run the backup safety harness with `bash scripts/test-backup-encrypted.sh`. It uses a fake `age` command to test guardrails and file permissions; it does not validate cryptographic strength or replace a real encrypted backup/restore drill.
+
+Routine `scripts/cron-maintenance.sh` only rotates old logs and preserves `latest.log`. It never prunes backups. Schedule backups during a maintenance window with the server fully stopped. If the backup volume is unavailable or full, the backup fails closed and the previous snapshots remain.
 
 ## Staff access checklist
 
