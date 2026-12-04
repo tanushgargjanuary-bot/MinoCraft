@@ -257,6 +257,9 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         String[] parts = raw.split("\\s+", 3);
         String[] commandArgs = raw.split("\\s+");
         String command = parts[0].toLowerCase(Locale.ROOT);
+        int commandColon = command.lastIndexOf(':');
+        if (commandColon >= 0) command = command.substring(commandColon + 1);
+        commandArgs[0] = command;
         boolean adminStaff = actor.hasPermission("fairplay.admin");
         boolean helperStaff = actor.hasPermission("fairplay.staff.helper");
         boolean modStaff = actor.hasPermission("fairplay.staff.mod");
