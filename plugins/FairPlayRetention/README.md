@@ -9,8 +9,8 @@ Java 17 plugin targeting Spigot API 1.8.8 and LuckPerms API 5.4. It has no Strik
 - At 45 minutes, LuckPerms moves the player to `restricted`. The plugin never kicks the player. Configured ranked commands are intercepted; unranked play remains available.
 - A paid pass expiry is stored as an absolute epoch-millisecond timestamp. Trusted payment/admin integrations call `setPassExpiry(UUID, expiryMillis)`.
 - PvP combat timestamps are recorded for direct and projectile player damage. Configured staff moderation commands are blocked while either participant is inside the combat-lock window.
-- Staff moderation command attempts are sent asynchronously to the staff webhook.
-- `/report <player> <reason>` has a 60-second per-player cooldown and asynchronously posts to the owner webhook.
+- Staff moderation command attempts and player reports are written to the local server log before best-effort Discord delivery. Control characters are stripped from audit messages to prevent log-line injection.
+- `/report <player> <reason>` has a 60-second per-player cooldown. The player-facing response explicitly warns that Discord delivery is best-effort.
 - `/howitworks` renders configured lines and `{funding_current}` / `{funding_target}` placeholders.
 
 ## Storage
@@ -49,8 +49,9 @@ This runs the unit tests and packages the shaded `FairPlayRetention.jar`. GitHub
 - The pass API is an integration point, not a payment processor. A trusted payment/admin integration must call it only after payment verification.
 - The funding meter reads configured current/target values; an external donation/payment system must update config if values should change automatically.
 - The command event only intercepts player-issued commands; console-issued moderation commands are not blocked by player combat lockout.
-- Validate moderation aliases and duration argument position against the exact installed plugin. The guard does not understand arbitrary custom command syntaxes.
+- The default moderation audit list includes `ban`, `tempban`, `mute`, `tempmute`, `warn`, `kick` and `freeze`. Validate aliases and duration argument position against the exact installed moderation plugin. The guard does not understand arbitrary custom command syntaxes.
+- Local audit records are written through the Bukkit plugin logger into the server log. Preserve and rotate those logs; they are not a tamper-proof external audit store.
 
 ## Webhook delivery semantics
 
-Webhook dispatch uses one shared global ceiling of four request starts per second and permits one in-flight request. Messages arriving while the limiter is busy or during error backoff are dropped, not queued. Non-2xx responses trigger bounded exponential backoff; numeric `Retry-After` is honoured. Transport failures also back off. This is best-effort notification delivery, not a durable audit queue. Preserve local logs and database evidence.
+Webhook dispatch uses one shared global ceiling of four request starts per second and permits one in-flight request. Messages arriving while the limiter is busy or during error backoff are dropped, not queued. Non-2xx responses trigger bounded exponential backoff; numeric `Retry-After` is honoured. Transport failures also back off. This is best-effort notification delivery, not a durable audit queue. Local server logs are written first and remain the immediate fallback when Discord delivery fails.
