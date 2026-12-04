@@ -34,6 +34,7 @@ import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 
 public final class FairPlayRetention extends JavaPlugin implements Listener {
@@ -58,6 +59,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
     private final AtomicLong webhookNextAllowedAtNanos = new AtomicLong();
     private final AtomicLong webhookBackoffUntilNanos = new AtomicLong();
     private final AtomicLong webhookFailureCount = new AtomicLong();
+    private final AtomicBoolean webhookInFlight = new AtomicBoolean(false);
     private int taskId = -1;
 
     @Override public void onEnable() {
@@ -372,6 +374,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
             if (webhookNextAllowedAtNanos.compareAndSet(next, now + Duration.ofMillis(250).toNanos())) break;
         }
 
+        if (!webhookInFlight.compareAndSet(false, true)) return;
         String payload = "{\"content\":\"" + jsonEscape(message) + "\"}";
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(url))
@@ -381,6 +384,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                     .build();
             http.sendAsync(request, HttpResponse.BodyHandlers.discarding())
                     .thenAccept(response -> {
+                        webhookInFlight.set(false);
                         if (response.statusCode() >= 200 && response.statusCode() < 300) {
                             webhookFailureCount.set(0);
                             return;
@@ -395,6 +399,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                                 + "; dropping messages for " + delaySeconds + "s.");
                     })
                     .exceptionally(error -> {
+                        webhookInFlight.set(false);
                         long failures = Math.min(6, webhookFailureCount.incrementAndGet());
                         long delaySeconds = Math.min(60L, 1L << failures);
                         webhookBackoffUntilNanos.set(System.nanoTime() + Duration.ofSeconds(delaySeconds).toNanos());
@@ -403,6 +408,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                         return null;
                     });
         } catch (IllegalArgumentException ex) {
+            webhookInFlight.set(false);
             getLogger().warning("Invalid Discord webhook URL in secrets.yml.");
         }
     }
