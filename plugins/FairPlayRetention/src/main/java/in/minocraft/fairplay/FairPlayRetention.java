@@ -80,6 +80,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         try {
             String base = "storage.mysql.";
             store = UsageStore.open(getDataFolder().toPath(),
+                    getConfig().getString("storage.h2-file", "data/fairplay-retention"),
                     getConfig().getString(base + "host", ""),
                     getConfig().getInt(base + "port", 3306),
                     getConfig().getString(base + "database", ""),
