@@ -1,7 +1,7 @@
 name: Build FairPlayRetention
 on:
   push:
-    branches: [main, "phase-1/**"]
+    branches: [main, "phase-1/**", "phase-2/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
