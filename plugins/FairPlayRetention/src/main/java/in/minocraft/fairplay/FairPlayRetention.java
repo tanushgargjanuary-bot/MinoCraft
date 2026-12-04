@@ -123,7 +123,14 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                 Bukkit.getScheduler().runTask(this, () -> {
                     stateCache.put(player.getUniqueId(), state);
                     lastAccountingMillis.put(player.getUniqueId(), joinedAt);
-                    if (player.isOnline()) refreshAccess(player, state);
+                    if (player.isOnline()) {
+                        refreshAccess(player, state);
+                        if (!state.inGrace(joinedAt, graceMillis) && !state.hasPass(joinedAt)
+                                && state.dailyLimitReached(dailyLimitSeconds) && notifiedLimit.add(player.getUniqueId())) {
+                            player.sendMessage(ChatColor.YELLOW
+                                    + "Your 45 minutes of daily Ranked time are used. Unranked remains available; your allowance resets at 00:00 IST.");
+                        }
+                    }
                 });
             } catch (SQLException ex) {
                 getLogger().log(Level.SEVERE, "Could not load player access state for " + player.getUniqueId(), ex);
@@ -139,7 +146,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
             UUID id = player.getUniqueId();
             long previousMillis = lastAccountingMillis.getOrDefault(id, now);
             lastAccountingMillis.put(id, now);
-            long elapsedSeconds = Math.max(0L, Math.min(120L, (now - previousMillis) / 1000L));
+            long elapsedSeconds = Math.max(0L, (now - previousMillis) / 1000L);
             Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
                 try {
                     PlayerState before = store.loadOrCreate(id, now, today);
