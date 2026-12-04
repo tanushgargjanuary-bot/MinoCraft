@@ -39,8 +39,13 @@ download "https://github.com/SkinsRestorer/SkinsRestorer/releases/download/15.12
 download "https://github.com/ViaVersion/ViaVersion/releases/download/5.12.3/ViaVersion-5.12.3.jar" "$PLUGINS/ViaVersion.jar"
 download "https://cdn.modrinth.com/data/LJNGWSvH/versions/baDrVvfo/grimac-bukkit-2.3.74.jar" "$PLUGINS/GrimAC.jar"
 download "https://github.com/DiscordSRV/DiscordSRV/releases/download/v1.30.5/DiscordSRV-Build-1.30.5.jar" "$PLUGINS/DiscordSRV.jar"
-# Official spark download endpoint; enforce the repository's pinned version from its plugin descriptor.
-download "https://spark.lucko.me/download" "$PLUGINS/spark.jar"
+# Exact Spigot resource version for spark 1.10.119 (version ID 567862).
+curl --fail --location --retry 3 --retry-delay 2 --silent --show-error \
+  --user-agent "Mozilla/5.0 (compatible; MinoCraft-CI/1.0)" \
+  --referer "https://www.spigotmc.org/resources/spark.57242/" \
+  "https://www.spigotmc.org/resources/spark.57242/download?version=567862" \
+  --output "$PLUGINS/spark.jar"
+test -s "$PLUGINS/spark.jar"
 if ! unzip -p "$PLUGINS/spark.jar" plugin.yml | grep -Eq '^version:[[:space:]]*1\\.10\\.119([[:space:]]|$)'; then
   echo "spark download is not the pinned 1.10.119 build." >&2
   exit 1
