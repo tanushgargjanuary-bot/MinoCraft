@@ -103,9 +103,14 @@ for plugin in ProtocolLib AuthMe; do
 done
 
 echo "Server ready with H2, AuthMe 5.6.0 and ProtocolLib 5.4.0; waiting for the RCON listener..."
-if ! rcon_command "list" 8 >/dev/null; then
+if ! rcon_command "list" 12 >/dev/null; then
   echo "FAIL: RCON did not become ready after the server reached Done." >&2
+  echo "Container state:" >&2
+  docker inspect -f '{{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}' "$CONTAINER" >&2 || true
+  echo "RCON listener socket state (port 25575 / hex 63E7):" >&2
+  docker exec "$CONTAINER" sh -c 'grep -i ":63E7" /proc/net/tcp /proc/net/tcp6 || true' >&2 || true
   docker exec "$CONTAINER" tail -n 160 /data/logs/latest.log >&2 || true
+  docker logs "$CONTAINER" 2>&1 | tail -n 80 >&2 || true
   exit 1
 fi
 
