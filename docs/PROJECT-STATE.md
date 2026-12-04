@@ -4,7 +4,7 @@
 **Current work:** Phase 3 operational security and staging validation  
 **Active branch:** `phase-3/operational-readiness`  
 **Pull request:** [#4 — Phase 3: operational security and Docker staging E2E](https://github.com/tanushgargjanuary-bot/MinoCraft/pull/4)  
-**Last inspected PR head:** `d023943f73f4bdd5cc83b25ce0c38af5f2bc6879`  
+**Last reviewed implementation commit:** `d023943f73f4bdd5cc83b25ce0c38af5f2bc6879` (subsequent commits update continuity records)  
 **Production status:** Not deployed. Do not merge or deploy until required staging, authentication, backup/restore, and owner-review gates pass.
 
 ## Project purpose and runtime
