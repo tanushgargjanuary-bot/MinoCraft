@@ -294,11 +294,11 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
             String targetName = parts.length > 1 ? parts[1] : "";
             Player target = Bukkit.getPlayerExact(targetName);
             String audit = "Staff command by " + actor.getName() + ": /" + raw;
-            sendWebhook(staffWebhookEnv, audit);
+            sendWebhook("FAIRPLAY_STAFF_WEBHOOK", audit);
             if (target != null && !combatLockout.mayModerate(actor.getUniqueId(), target.getUniqueId(), indiaClock.millis())) {
                 event.setCancelled(true);
                 actor.sendMessage(ChatColor.RED + "Combat lock: moderation against a recently fought player is blocked for 5 minutes.");
-                sendWebhook(staffWebhookEnv, "BLOCKED moderation command by " + actor.getName()
+                sendWebhook("FAIRPLAY_STAFF_WEBHOOK", "BLOCKED moderation command by " + actor.getName()
                         + " against " + target.getName() + " during combat lock: /" + raw);
                 return;
             }
@@ -345,7 +345,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         int colon = root.lastIndexOf(':');
         if (colon >= 0) root = root.substring(colon + 1);
         if (moderationCommands.contains(root)) {
-            sendWebhook(staffWebhookEnv, "Console moderation command: /" + raw);
+            sendWebhook("FAIRPLAY_STAFF_WEBHOOK", "Console moderation command: /" + raw);
         }
     }
 
@@ -487,7 +487,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
             long expiry = indiaClock.millis() + Duration.ofDays(days).toMillis();
             setPassExpiry(id, expiry);
             sender.sendMessage(ChatColor.GREEN + "Pass grant queued for " + name + " (" + days + " day(s)).");
-            sendWebhook(ownerWebhookEnv, "Pass granted: " + name + " (" + id + "), " + days + " day(s), expires " + java.time.Instant.ofEpochMilli(expiry).atZone(IndiaClock.ZONE) + ". By " + sender.getName());
+            sendWebhook("FAIRPLAY_OWNER_WEBHOOK", "Pass granted: " + name + " (" + id + "), " + days + " day(s), expires " + java.time.Instant.ofEpochMilli(expiry).atZone(IndiaClock.ZONE) + ". By " + sender.getName());
             return true;
         }
         if (sub.equals("status") && args.length == 2) {
