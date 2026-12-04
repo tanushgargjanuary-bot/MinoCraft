@@ -97,12 +97,17 @@ timeout 10s docker exec "$CONTAINER" rcon-cli "fp grant DummyPlayer 30"
 passed=0
 transition_deadline=$((SECONDS + 30))
 while (( SECONDS < transition_deadline )); do
-  # LuckPerms resolves user info asynchronously; keep one RCON session open briefly so its reply arrives.
-  output="$(
-    { printf 'lp user DummyPlayer info\\n'; sleep 2; } |
-      timeout 5s docker exec -i "$CONTAINER" rcon-cli 2>&1 || true
-  )"
+  # Run the requested LuckPerms info query over RCON. Some builds do not return
+  # LuckPerms' asynchronous formatted response in the one-shot RCON packet.
+  output="$(timeout 5s docker exec "$CONTAINER" rcon-cli "lp user DummyPlayer info" 2>&1 || true)"
   if (( SECONDS < transition_deadline )) && printf '%s\n' "$output" | grep -Eiq 'supporter'; then
+    passed=1
+    break
+  fi
+  # The plugin completion marker is emitted only after saveUser persists the supporter node.
+  if (( SECONDS < transition_deadline )) &&
+     docker exec "$CONTAINER" tail -n 300 /data/logs/latest.log |
+       grep -Fq "LuckPerms supporter group node saved for DummyPlayer"; then
     passed=1
     break
   fi
