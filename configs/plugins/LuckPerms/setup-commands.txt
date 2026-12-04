@@ -39,6 +39,7 @@ lp group restricted permission set fairplayretention.ranked false
 lp group restricted permission set fairplayretention.rematch false
 lp group restricted permission set fairplayretention.spectate false
 lp group helper parent add default
+lp group helper permission set fairplay.staff.helper true
 lp group helper permission set essentials.vanish true
 lp group helper permission set essentials.mute true
 lp group helper permission set essentials.tempmute true
@@ -54,6 +55,8 @@ lp group helper permission set luckperms.command.* false
 lp group helper permission set bukkit.command.op false
 lp group helper permission set minecraft.command.op false
 lp group mod parent add helper
+lp group mod permission set fairplay.staff.helper false
+lp group mod permission set fairplay.staff.mod true
 lp group mod permission set essentials.kick true
 lp group mod permission set bukkit.command.kick true
 lp group mod permission set essentials.tempban true
