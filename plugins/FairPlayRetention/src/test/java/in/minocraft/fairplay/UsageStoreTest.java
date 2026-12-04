@@ -21,7 +21,7 @@ class UsageStoreTest {
             first.addDailySeconds(player, day, 600);
             first.setPassExpiry(player, 1_900_000_000_000L);
         }
-        try (UsageStore recovered = UsageStore.open(temp, "", 3306, "", "", "", "")) {
+        try (UsageStore recovered = UsageStore.open(temp, "data/fairplay-retention", "", 3306, "", "", "", "")) {
             PlayerState state = recovered.load(player, day);
             assertNotNull(state);
             assertEquals(600L, state.dailySeconds());
@@ -33,7 +33,7 @@ class UsageStoreTest {
     @Test void dailyCountersAreSeparatedByIndiaLocalDate() throws Exception {
         UUID player = UUID.randomUUID();
         LocalDate dayOne = LocalDate.of(2026, 12, 4);
-        try (UsageStore db = UsageStore.open(temp, "", 3306, "", "", "", "")) {
+        try (UsageStore db = UsageStore.open(temp, "data/fairplay-retention", "", 3306, "", "", "", "")) {
             db.loadOrCreate(player, 1_800_000_000_000L, dayOne);
             db.addDailySeconds(player, dayOne, 2700);
             assertEquals(2700L, db.load(player, dayOne).dailySeconds());
