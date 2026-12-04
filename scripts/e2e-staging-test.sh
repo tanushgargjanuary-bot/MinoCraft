@@ -11,10 +11,9 @@ AUTHME_URL="https://github.com/AuthMe/AuthMeReloaded/releases/download/5.6.0/Aut
 PROTOCOLLIB_URL="https://github.com/dmulloy2/ProtocolLib/releases/download/5.4.0/ProtocolLib.jar"
 PROTOCOLLIB_SHA256="ee2e7ab9b5386f2d103081c4d108e61b1035df2ca692b53d6e2409fb1f5caccf"
 WORK="$(mktemp -d)"
-PLUGIN_DIR="$WORK/plugins"
 SERVER_DIR="$WORK/server"
+PLUGIN_DIR="$SERVER_DIR/plugins"
 LOG_FILE="$SERVER_DIR/logs/latest.log"
-export STAGING_PLUGINS_DIR="$PLUGIN_DIR"
 export STAGING_SERVER_DIR="$SERVER_DIR"
 export STAGING_UID="$(id -u)"
 export STAGING_GID="$(id -g)"
@@ -61,6 +60,18 @@ curl --fail --location --retry 3 --retry-delay 2 --silent --show-error \
   "$PROTOCOLLIB_URL" --output "$PLUGIN_DIR/ProtocolLib.jar"
 echo "$PROTOCOLLIB_SHA256  $PLUGIN_DIR/ProtocolLib.jar" | sha256sum --check -
 
+# Fail before starting Docker if an artifact is missing or its plugin descriptor
+# does not declare the expected Bukkit plugin name.
+for spec in "ProtocolLib:ProtocolLib.jar" "AuthMe:AuthMe.jar" "LuckPerms:LuckPerms.jar" "FairPlayRetention:FairPlayRetention.jar"; do
+  plugin="${spec%%:*}"
+  jar="${spec#*:}"
+  [[ -s "$PLUGIN_DIR/$jar" ]] || { echo "Missing staging plugin JAR: $PLUGIN_DIR/$jar" >&2; exit 1; }
+  if ! unzip -p "$PLUGIN_DIR/$jar" plugin.yml | grep -Eiq "^name:[[:space:]]*['"]?${plugin}['"]?[[:space:]]*$"; then
+    echo "Unexpected or missing plugin.yml name in $jar (expected $plugin)." >&2
+    exit 1
+  fi
+done
+
 rm -f "$LOG_FILE"
 "${COMPOSE[@]}" down --remove-orphans >/dev/null 2>&1 || true
 echo "Starting pinned PandaSpigot staging container..."
@@ -89,6 +100,16 @@ if [[ "$ready" -ne 1 ]]; then
   exit 1
 fi
 
+# Verify the nested plugin path is visible inside the server container. Keeping
+# plugins under the single /data bind mount avoids overlapping Docker mounts.
+for jar in ProtocolLib.jar AuthMe.jar LuckPerms.jar FairPlayRetention.jar; do
+  if ! docker exec "$CONTAINER" test -s "/data/plugins/$jar"; then
+    echo "FAIL: staging container cannot see /data/plugins/$jar." >&2
+    docker exec "$CONTAINER" ls -la /data/plugins >&2 || true
+    exit 1
+  fi
+done
+
 if ! docker exec "$CONTAINER" tail -n 300 /data/logs/latest.log | grep -Fq "FairPlayRetention enabled. Storage: embedded H2"; then
   echo "FAIL: FairPlayRetention did not confirm embedded H2 startup." >&2
   docker exec "$CONTAINER" tail -n 160 /data/logs/latest.log >&2 || true
@@ -96,7 +117,13 @@ if ! docker exec "$CONTAINER" tail -n 300 /data/logs/latest.log | grep -Fq "Fair
 fi
 for plugin in ProtocolLib AuthMe; do
   if ! docker exec "$CONTAINER" tail -n 400 /data/logs/latest.log | grep -Eiq "Enabling ${plugin}([[:space:]v]|$)"; then
-    echo "FAIL: ${plugin} did not enable on PandaSpigot staging." >&2
+    echo "FAIL: ${plugin} JAR is present but did not report successful Bukkit enablement." >&2
+    echo "Plugin directory:" >&2
+    docker exec "$CONTAINER" ls -lh /data/plugins >&2 || true
+    echo "Plugin descriptor:" >&2
+    docker exec "$CONTAINER" sh -c "unzip -p /data/plugins/${plugin}.jar plugin.yml 2>/dev/null | head -n 40" >&2 || true
+    echo "Relevant startup log lines:" >&2
+    docker exec "$CONTAINER" grep -Ein "ProtocolLib|AuthMe|Could not load|InvalidPlugin|Exception|Error occurred while enabling" /data/logs/latest.log | tail -n 100 >&2 || true
     docker exec "$CONTAINER" tail -n 160 /data/logs/latest.log >&2 || true
     exit 1
   fi
