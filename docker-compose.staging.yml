@@ -16,7 +16,8 @@ services:
       MAX_MEMORY: "1300M"
       JAVA_VERSION: "17"
       ONLINE_MODE: "FALSE"
-      ENABLE_RCON: "false"
+      ENABLE_RCON: "true"
+      RCON_PASSWORD: "minocraft-staging-rcon-only"
       USE_AIKAR_FLAGS: "false"
       JVM_OPTS: "-XX:+UseG1GC -XX:MaxGCPauseMillis=100"
     volumes:
