@@ -13,11 +13,20 @@ commands:
     usage: /report <player> <reason>
 permissions:
   fairplayretention.bypass:
-    description: Bypass FairPlayRetention ranked command gates.
+    description: Bypass all FairPlayRetention command gates.
     default: op
   fairplayretention.staff:
     description: Staff moderation audit and combat lock integration.
     default: op
   fairplayretention.exempt:
     description: Exempt from daily ranked playtime restrictions.
+    default: false
+  fairplayretention.ranked:
+    description: Access ranked commands without consuming daily free allowance.
+    default: false
+  fairplayretention.rematch:
+    description: Access rematch commands without consuming daily free allowance.
+    default: false
+  fairplayretention.spectate:
+    description: Access spectate commands without consuming daily free allowance.
     default: false
