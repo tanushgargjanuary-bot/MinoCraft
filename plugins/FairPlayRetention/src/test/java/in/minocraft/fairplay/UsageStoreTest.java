@@ -40,4 +40,16 @@ class UsageStoreTest {
             assertEquals(0L, db.load(player, dayOne.plusDays(1)).dailySeconds());
         }
     }
+    @Test void missingOrBlankMysqlUrlFallsBackToPersistentH2() throws Exception {
+        UUID player = UUID.randomUUID();
+        LocalDate day = LocalDate.of(2026, 12, 4);
+        try (UsageStore first = UsageStore.openWithUrl(temp, "data/secrets-fallback", null, "", "")) {
+            first.loadOrCreate(player, 1_800_000_000_000L, day);
+            first.addDailySeconds(player, day, 321);
+        }
+        try (UsageStore recovered = UsageStore.openWithUrl(temp, "data/secrets-fallback", "   ", "", "")) {
+            assertEquals(321L, recovered.load(player, day).dailySeconds());
+        }
+    }
+
 }
