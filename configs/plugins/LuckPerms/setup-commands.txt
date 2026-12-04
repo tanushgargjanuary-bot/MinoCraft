@@ -1,0 +1,66 @@
+# Run each command from server console in order.
+lp creategroup default
+lp creategroup restricted
+lp creategroup trial_vip
+lp creategroup supporter
+lp creategroup helper
+lp creategroup mod
+lp group default setweight 1
+lp group restricted setweight 5
+lp group trial_vip setweight 20
+lp group supporter setweight 30
+lp group helper setweight 50
+lp group mod setweight 60
+lp group default meta setprefix 1 "&7[&bPlayer&7] "
+lp group restricted meta setprefix 5 "&7[&cLimited&7] "
+lp group trial_vip meta setprefix 20 "&7[&aTrial&7] "
+lp group supporter meta setprefix 30 "&7[&dSupporter&7] "
+lp group helper meta setprefix 50 "&7[&2Helper&7] "
+lp group mod meta setprefix 60 "&7[&cMod&7] "
+lp group default permission set fairplayretention.ranked false
+lp group default permission set fairplayretention.rematch false
+lp group default permission set fairplayretention.spectate false
+lp group trial_vip parent add default
+lp group supporter parent add default
+lp group trial_vip permission set fairplayretention.ranked true
+lp group trial_vip permission set fairplayretention.rematch true
+lp group trial_vip permission set fairplayretention.spectate true
+lp group supporter permission set fairplayretention.ranked true
+lp group supporter permission set fairplayretention.rematch true
+lp group supporter permission set fairplayretention.spectate true
+lp group supporter permission set essentials.fly true
+lp group supporter permission set essentials.workbench true
+lp group supporter permission set essentials.enderchest true
+lp group supporter permission set essentials.nick true
+lp group supporter permission set queue.priority true
+lp group supporter permission set cosmetics.killeffects true
+lp group supporter permission set chat.cooldown.bypass true
+lp group restricted permission set fairplayretention.ranked false
+lp group restricted permission set fairplayretention.rematch false
+lp group restricted permission set fairplayretention.spectate false
+lp group helper parent add default
+lp group helper permission set essentials.vanish true
+lp group helper permission set essentials.mute true
+lp group helper permission set essentials.tempmute true
+lp group helper permission set essentials.warn true
+lp group helper permission set essentials.warp true
+lp group helper permission set essentials.tp true
+lp group helper permission set essentials.ban false
+lp group helper permission set essentials.tempban false
+lp group helper permission set essentials.kick false
+lp group helper permission set bukkit.command.kick false
+lp group helper permission set luckperms.* false
+lp group helper permission set luckperms.command.* false
+lp group helper permission set bukkit.command.op false
+lp group helper permission set minecraft.command.op false
+lp group mod parent add helper
+lp group mod permission set essentials.kick true
+lp group mod permission set bukkit.command.kick true
+lp group mod permission set essentials.tempban true
+lp group mod permission set essentials.freeze true
+lp group mod permission set essentials.ban false
+lp group mod permission set essentials.permban false
+lp group mod permission set luckperms.* false
+lp group mod permission set luckperms.command.* false
+lp group mod permission set bukkit.command.op false
+lp group mod permission set minecraft.command.op false
