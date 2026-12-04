@@ -40,21 +40,23 @@ fi
 rm -f "$LOG_FILE"
 "${COMPOSE[@]}" down --remove-orphans >/dev/null 2>&1 || true
 echo "Starting pinned PandaSpigot staging container..."
-"${COMPOSE[@]}" up -d
-
-# Hard deadline: do not wait longer than 120 seconds for the server's Done marker.
+# The 120-second deadline includes image pull/container creation as well as server boot.
 started=$SECONDS
+timeout 120s "${COMPOSE[@]}" up -d
+
 ready=0
 while (( SECONDS - started < 120 )); do
-  if ! docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null | grep -qx true; then
-    echo "Staging container exited before startup completed." >&2
+  if ! timeout 2s docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null | grep -qx true; then
+    echo "Staging container exited or became unresponsive before startup completed." >&2
     docker logs "$CONTAINER" 2>&1 | tail -n 120 >&2 || true
     exit 1
   fi
-  if docker exec "$CONTAINER" test -s /data/logs/latest.log 2>/dev/null &&
-     docker exec "$CONTAINER" tail -n 200 /data/logs/latest.log 2>/dev/null | grep -q 'Done ('; then
-    ready=1
-    break
+  if timeout 2s docker exec "$CONTAINER" test -s /data/logs/latest.log 2>/dev/null &&
+     timeout 2s docker exec "$CONTAINER" tail -n 200 /data/logs/latest.log 2>/dev/null | grep -q 'Done ('; then
+    if (( SECONDS - started < 120 )); then
+      ready=1
+      break
+    fi
   fi
   sleep 1
 done
@@ -71,14 +73,14 @@ if ! docker exec "$CONTAINER" tail -n 300 /data/logs/latest.log | grep -Fq "Fair
 fi
 
 echo "Server ready with H2; creating the test group and granting DummyPlayer..."
-docker exec "$CONTAINER" rcon-cli "/lp creategroup supporter"
-docker exec "$CONTAINER" rcon-cli "/fp grant DummyPlayer 30"
+timeout 10s docker exec "$CONTAINER" rcon-cli "/lp creategroup supporter"
+timeout 10s docker exec "$CONTAINER" rcon-cli "/fp grant DummyPlayer 30"
 
 # /fp grant persists the pass and asynchronously updates LuckPerms. Poll briefly
 # for that async transition rather than racing the command response.
 passed=0
 for _ in $(seq 1 30); do
-  output="$(docker exec "$CONTAINER" rcon-cli "/lp user DummyPlayer info" 2>&1 || true)"
+  output="$(timeout 5s docker exec "$CONTAINER" rcon-cli "/lp user DummyPlayer info" 2>&1 || true)"
   if printf '%s\n' "$output" | grep -Eiq 'supporter'; then
     passed=1
     break
