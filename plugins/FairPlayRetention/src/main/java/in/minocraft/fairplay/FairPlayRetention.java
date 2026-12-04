@@ -409,7 +409,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                                 + delaySeconds + "s: " + error.getMessage());
                         return null;
                     });
-        } catch (IllegalArgumentException ex) {
+        } catch (RuntimeException ex) {
             webhookInFlight.set(false);
             getLogger().warning("Invalid Discord webhook URL in secrets.yml.");
         }
