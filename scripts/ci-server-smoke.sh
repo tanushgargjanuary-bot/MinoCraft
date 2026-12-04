@@ -48,8 +48,17 @@ git -C "$WORK/bytesocks-src" checkout --detach b6147dcc8a9f1265ccf1491147d427fcf
 mvn --batch-mode --no-transfer-progress -f "$WORK/bytesocks-src/pom.xml" -DskipTests package
 cp "$WORK/bytesocks-src/target/bytesocks-java-client-1.0-SNAPSHOT.jar" "$WORK/spark-src/bytesocks-java-client.jar"
 sed -i "s/patchVersion = determinePatchVersion()/patchVersion = '119'/" "$WORK/spark-src/build.gradle"
-sed -i "s@implementation('me.lucko:bytesocks-java-client:1.0-20230828.145440-5') {@implementation files('../bytesocks-java-client.jar')\n    implementation 'org.java-websocket:Java-WebSocket:1.5.4'\n    // Historical bytesocks snapshot is built from the pinned upstream commit above.\n    /*@" "$WORK/spark-src/spark-common/build.gradle"
-sed -i '/exclude(module: '\''slf4j-api'\'')/,+1d' "$WORK/spark-src/spark-common/build.gradle"
+python3 - "$WORK/spark-src/spark-common/build.gradle" <<'PY'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+text = path.read_text()
+start = text.index("    implementation('me.lucko:bytesocks-java-client:1.0-20230828.145440-5') {")
+end = text.index("    }", start) + len("    }")
+replacement = """    implementation files('../bytesocks-java-client.jar')
+    implementation 'org.java-websocket:Java-WebSocket:1.5.4'"""
+path.write_text(text[:start] + replacement + text[end:])
+PY
 (
   cd "$WORK/spark-src"
   ./gradlew --no-daemon :spark-bukkit:shadowJar
