@@ -3,7 +3,8 @@
 # Inventory protection requires the compatible packet interception dependency for your AuthMe build.
 settings:
   sessions:
-    enabled: true
+    enabled: false
+    # Kept explicit as defense-in-depth if sessions are deliberately re-enabled later.
     sessionExpireOnIpChange: true
   restrictions:
     maxRegPerIp: 2
