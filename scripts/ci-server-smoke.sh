@@ -5,8 +5,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="$(mktemp -d)"
 SERVER_URL="https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/226/downloads/paperclip"
 SERVER_SHA256="ac73146b275230cbd0612ef0f3d6b40333abd3182beae457cad5321efff6359b"
+PROTOCOLLIB_URL="https://github.com/dmulloy2/ProtocolLib/releases/download/5.4.0/ProtocolLib.jar"
+PROTOCOLLIB_SHA256="ee2e7ab9b5386f2d103081c4d108e61b1035df2ca692b53d6e2409fb1f5cacc"
 PLUGINS="$WORK/plugins"
 mkdir -p "$PLUGINS" "$WORK/logs" "$PLUGINS/ViaVersion" "$PLUGINS/AuthMe"
+
 cat > "$PLUGINS/ViaVersion/config.yml" <<'YAML'
 fix-1_21-placement-rotation: false
 YAML
@@ -35,7 +38,10 @@ echo "Downloading PandaSpigot 1.8.8 build 226"
 download "$SERVER_URL" "$WORK/server.jar"
 echo "$SERVER_SHA256  $WORK/server.jar" | sha256sum --check -
 
-# Immutable, version-specific Java 17-compatible plugin artifacts.
+# Immutable, version-specific plugin artifacts. ProtocolLib 5.4.0 is the
+# upstream release tested for Minecraft 1.8 and requires Java 17.
+download "$PROTOCOLLIB_URL" "$PLUGINS/ProtocolLib.jar"
+echo "$PROTOCOLLIB_SHA256  $PLUGINS/ProtocolLib.jar" | sha256sum --check -
 download "https://cdn.modrinth.com/data/Vebnzrzj/versions/cfNN7sys/LuckPerms-Bukkit-5.4.145.jar" "$PLUGINS/LuckPerms.jar"
 download "https://github.com/AuthMe/AuthMeReloaded/releases/download/5.6.0/AuthMe-5.6.0-legacy.jar" "$PLUGINS/AuthMe.jar"
 download "https://github.com/SkinsRestorer/SkinsRestorer/releases/download/15.12.6/SkinsRestorer.jar" "$PLUGINS/SkinsRestorer.jar"
@@ -134,7 +140,7 @@ if grep -Eiq "Could not load .*plugins|Error occurred while enabling|Exception l
   exit 1
 fi
 
-for plugin in LuckPerms AuthMe SkinsRestorer ViaVersion GrimAC DiscordSRV spark FairPlayRetention; do
+for plugin in ProtocolLib LuckPerms AuthMe SkinsRestorer ViaVersion GrimAC DiscordSRV spark FairPlayRetention; do
   if ! grep -Eiq "Enabling ${plugin}([[:space:]v]|$)" "$LOG"; then
     echo "Expected plugin did not report enabled: ${plugin}" >&2
     cat "$LOG" >&2
@@ -158,4 +164,4 @@ if [[ -n "${SERVER_PID:-}" ]]; then
   exit 1
 fi
 
-echo "PASS: build 226 SHA256 verified; all 8 plugins enabled; no plugin load exceptions; clean shutdown."
+echo "PASS: build 226 SHA256 verified; all 9 plugins enabled; no plugin load exceptions; clean shutdown."
