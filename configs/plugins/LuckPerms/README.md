@@ -11,7 +11,7 @@ Run commands in setup-commands.txt from server console after LuckPerms first sta
 - restricted: assigned after daily allowance is exhausted. Unranked FFA remains available; ranked, rematch and spectate are gated.
 - supporter: granted by /fp grant <player> <days>; full QoL, priority queue and cosmetic effects only.
 - helper: support/moderation permissions with explicit denials for ban, kick, LuckPerms administration and operator commands.
-- mod: helper permissions plus kick, freeze and temporary ban capability. A 24-hour maximum temp-ban duration must also be configured in the punishment plugin; LuckPerms cannot impose duration ceilings.
+- mod: helper permissions plus kick, freeze and temporary ban capability. A 24-hour maximum temp-ban duration must also be configured in the punishment plugin; LuckPerms cannot impose duration ceilings. Likewise, set the punishment plugin's maximum mute duration to 30 minutes for helpers; the permission node alone cannot enforce a duration cap.
 
 ## Operational notes
 
