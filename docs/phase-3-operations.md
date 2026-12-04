@@ -14,9 +14,13 @@ ProtocolLib 5.4.0 is pinned to the official GitHub release asset and SHA-256 che
 
 Do not grant staff permissions based on a Minecraft name, skin, Discord display name or chat claim. Require fresh AuthMe login, verify the linked Discord account ID with an owner, then grant the minimum LuckPerms group. Keep operator access owner-only. Use unique high-entropy staff passwords; never share credentials.
 
-## Discord delivery and rate limits
+## Discord delivery and local audit records
 
-FairPlayRetention webhook dispatch has a shared four-request-starts-per-second ceiling, allows one in-flight request and uses bounded backoff when delivery fails. It deliberately drops messages instead of building an unbounded queue on a low-memory host. Discord delivery is therefore best-effort notification, not a durable audit log. Keep server logs and database backups as the authoritative local records.
+FairPlayRetention writes each report and staff-moderation audit event to the local Bukkit server log before attempting Discord delivery. Audit text has control characters stripped to prevent forged log lines. The log is therefore the immediate local record; preserve it with the server's normal log rotation and off-node backup process.
+
+Webhook dispatch has a shared four-request-starts-per-second ceiling, allows one in-flight request and uses bounded backoff when delivery fails. It deliberately drops messages instead of building an unbounded queue on a low-memory host. Discord delivery is best-effort notification, not a durable audit queue. The local server log is not tamper-proof and is not a substitute for an external append-only audit system.
+
+The default moderation audit roots include `ban`, `tempban`, `mute`, `tempmute`, `warn`, `kick` and `freeze`. Confirm these labels and the duration argument position against the exact installed moderation plugin; aliases and custom command syntax may differ.
 
 Before launch, test 429, 5xx, timeout, transport failure and invalid webhook responses. Confirm DiscordSRV console forwarding excludes INFO/WARN and join/leave noise. Keep owner reports, staff audit, staff linking and console channels appropriately separated and private.
 
