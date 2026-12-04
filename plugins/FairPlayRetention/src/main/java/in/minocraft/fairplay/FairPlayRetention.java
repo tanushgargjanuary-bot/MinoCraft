@@ -423,28 +423,9 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
             }
             UUID id = target.getUniqueId();
             long expiry = indiaClock.millis() + Duration.ofDays(days).toMillis();
-            Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
-                try {
-                    store.setPassExpiry(id, expiry);
-                    luckPerms.getUserManager().modifyUser(id, user -> {
-                        clearManagedGroups(user);
-                        user.data().add(Node.builder("group." + passGroup).expiry(Duration.ofDays(days)).build());
-                    }).whenComplete((user, error) -> Bukkit.getScheduler().runTask(this, () -> {
-                        if (error != null) {
-                            sender.sendMessage(ChatColor.RED + "Pass saved, but LuckPerms update failed: " + error.getMessage());
-                            getLogger().log(Level.SEVERE, "LuckPerms supporter grant failed for " + name, error);
-                            return;
-                        }
-                        PlayerState state = store.load(id, indiaClock.today());
-                        if (state != null) stateCache.put(id, state);
-                        sender.sendMessage(ChatColor.GREEN + "Granted " + days + " day(s) of Supporter to " + name + ".");
-                        sendWebhook(ownerWebhookEnv, "Pass granted: " + name + " (" + id + "), " + days + " day(s), expires " + java.time.Instant.ofEpochMilli(expiry).atZone(IndiaClock.ZONE) + ". By " + sender.getName());
-                    }));
-                } catch (SQLException ex) {
-                    getLogger().log(Level.SEVERE, "Could not persist supporter grant for " + name, ex);
-                    Bukkit.getScheduler().runTask(this, () -> sender.sendMessage(ChatColor.RED + "Could not save pass grant. Check server logs."));
-                }
-            });
+            setPassExpiry(id, expiry);
+            sender.sendMessage(ChatColor.GREEN + "Pass grant queued for " + name + " (" + days + " day(s)).");
+            sendWebhook(ownerWebhookEnv, "Pass granted: " + name + " (" + id + "), " + days + " day(s), expires " + java.time.Instant.ofEpochMilli(expiry).atZone(IndiaClock.ZONE) + ". By " + sender.getName());
             return true;
         }
         if (sub.equals("status") && args.length == 2) {
@@ -477,12 +458,19 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
             try {
                 store.setPassExpiry(playerId, expiryMillis);
-                PlayerState state = store.load(playerId, indiaClock.today());
-                if (state != null) {
-                    stateCache.put(playerId, state);
-                    Player player = Bukkit.getPlayer(playerId);
-                    if (player != null) Bukkit.getScheduler().runTask(this, () -> refreshAccessIfOnline(player, state));
+                long now = indiaClock.millis();
+                if (expiryMillis > now) {
+                    luckPerms.getUserManager().modifyUser(playerId, user -> {
+                        clearManagedGroups(user);
+                        user.data().add(Node.builder("group." + passGroup)
+                                .expiry(Duration.ofMillis(expiryMillis - now)).build());
+                    }).exceptionally(ex -> {
+                        getLogger().warning("LuckPerms supporter grant failed for " + playerId + ": " + ex.getMessage());
+                        return null;
+                    });
                 }
+                PlayerState state = store.load(playerId, indiaClock.today());
+                if (state != null) stateCache.put(playerId, state);
             } catch (SQLException ex) {
                 getLogger().log(Level.SEVERE, "Could not update pass expiry for " + playerId, ex);
             }
