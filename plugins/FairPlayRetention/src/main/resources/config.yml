@@ -1,0 +1,11 @@
+free-ranked-minutes-per-day: 50
+grace-days: 3
+free-group: default
+restricted-group: restricted
+pass-group: pass
+discord:
+  funding-monthly-target-inr: 99
+  funding-current-inr: 0
+ranked-session-integration-enabled: false
+staff-combat-lock-seconds: 300
+report-cooldown-seconds: 60
