@@ -11,7 +11,7 @@
 - Production: not deployed by this work.
 - Current implementation target: PandaSpigot 1.8.8 build 226, Java 17, 2 GiB node, 1,300 MiB heap, 30-player cap.
 - Authentication mode: `online-mode=false`; AuthMe is mandatory identity boundary.
-- Current verified workflow at handoff preparation: run [47330137866](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47330137866), all three jobs passed on commit `b96f2fa25ee088bf088e7bc178c562206a8ee97a`. Subsequent documentation, startup-wrapper and CI shell-validation commits may be ahead of this evidence; always inspect the latest PR head and workflow before relying on it.
+- Latest follow-up work: single-volume Docker staging mount, plugin JAR/descriptor/container visibility diagnostics, local audit logging, and moderation command coverage. Check exact branch head and CI before relying on these changes.
 
 ## 2. What is implemented
 
@@ -21,6 +21,8 @@
 - AuthMe 5.6.0 security override fragment and ProtocolLib 5.4.0 release/checksum pin.
 - DiscordSRV account-linking and console-forwarding override fragments.
 - FairPlayRetention asynchronous Discord webhook controls with bounded backoff and drop-on-overload behaviour.
+- FairPlayRetention writes report, moderation and pass-grant audit events to the local Bukkit server log before best-effort Discord delivery.
+- Default moderation audit roots include ban, tempban, mute, tempmute, warn, kick and freeze; exact aliases/duration syntax still require validation against the installed moderation plugin.
 - Encrypted off-node backup script and fail-closed safety harness.
 - Maintenance scripts that preserve `latest.log` and do not prune backups.
 - Operational runbooks and test plans.
@@ -29,7 +31,7 @@
 
 | Component | Pin | Evidence / caveat |
 |---|---|---|
-| PandaSpigot | 1.8.8 build 226 | SHA-256: `ac73146b275230cbd0612ef0f3d6b40333abd3182beae457cad5321efff6359b`; CI verifies before boot |
+| PandaSpigot | 1.8.8 build 226 | SHA-256: `ac73146b275230cbd0612ef0f3d6b40333abd3182beae457cad5321efff6359b`; CI verifies in headless server smoke |
 | AuthMeReloaded | 5.6.0 legacy | AuthMe generated schema checked; override remains a fragment |
 | ProtocolLib | 5.4.0 | SHA-256: `ee2e7ab9b5386f2d103081c4d108e61b1035df2ca692b53d6e2409fb1f5caccf`; CI verifies official release asset |
 | LuckPerms Bukkit | 5.4.145 | Downloaded by staging script |
@@ -39,13 +41,20 @@ Other plugin versions appear in README and plugin notes. They still need exact a
 
 ## 4. Verified vs unverified
 
-### Verified by automated CI (workflow 47330137866 on commit b96f2fa)
+### Historical CI evidence
 
-- Maven clean verify and artifact packaging.
-- Shell syntax checks and encrypted-backup guardrail tests.
-- Pinned PandaSpigot build and ProtocolLib checksums.
-- Nine configured plugin artifacts enabled in the headless smoke; no plugin-load exceptions; clean shutdown.
-- Docker staging loaded AuthMe 5.6.0 and ProtocolLib 5.4.0, started H2-backed FairPlayRetention, reached RCON, and completed a LuckPerms supporter transition.
+Workflow [47330137866](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47330137866) passed all three jobs on commit `b96f2fa25ee088bf088e7bc178c562206a8ee97a`:
+- Maven/package, shell syntax and encrypted-backup safety harness.
+- Headless PandaSpigot 226 smoke with nine configured artifacts enabled, no plugin-load exceptions and clean shutdown.
+- Docker staging with AuthMe 5.6.0, ProtocolLib 5.4.0, H2 startup, RCON and LuckPerms supporter transition.
+
+This is historical evidence only; later branch changes require new CI evidence.
+
+### Most recent pre-fix CI findings
+
+- Workflow [47333866222](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47333866222) on `7b506bf0ac207da2ca298d17ee7676c9507f3d93`: build passed, staging-e2e failed because ProtocolLib was not reported enabled in the container log; server-smoke was still running when reviewed.
+- Workflow [47334676218](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47334676218) on an intermediate head: build passed; other jobs were cancelled by subsequent branch pushes.
+- The follow-up changes replace overlapping Docker mounts with one `/data` mount and add visibility/descriptor diagnostics. They also add local audit logging and missing moderation roots. These changes must pass a fresh full workflow on the exact latest branch head.
 
 ### Not verified / still release-blocking
 
@@ -65,15 +74,14 @@ Do not turn any item above into a passed result without actual evidence.
 
 ## 5. Recommended next actions
 
-The owner is pausing active implementation. If work resumes, use this order:
-
 1. **Re-establish state:** fetch the latest branch head, PR #4 metadata, workflow status and diff against `main`. Confirm no external commits appeared after this handoff.
-2. **Validate repository:** run Maven tests, shell syntax, backup harness, server smoke and Docker staging E2E on the exact current head.
-3. **Make staging faithful:** use exact intended production plugin artifacts/configs; merge AuthMe security overrides into the generated AuthMe 5.6.0 config; verify effective values after restart.
-4. **Run live AuthMe tests:** use `docs/authme-live-validation.md` with two disposable clients behind the same public IP. Record evidence and clean up accounts.
-5. **Run operational failure drills:** Discord errors/rate limits, nearly full disk, off-node backup and real isolated restore.
-6. **Complete owner access review:** AuthMe staff passwords, Discord account IDs, LuckPerms nodes, operator list, RCON, secrets and recovery access.
-7. **Revisit release decision:** only after all mandatory gates are evidenced, obtain an explicit owner decision to merge. Production deployment is a separate decision.
+2. **Validate current head:** require build, server-smoke and staging-e2e all green on the exact current SHA. Inspect failure logs rather than treating a plugin-load assertion as sufficient.
+3. **Validate the code path:** review local audit logging, moderation command aliases, and staging plugin directory visibility. Ensure the Bukkit server log is preserved by the host's log rotation/backup process.
+4. **Make staging faithful:** use exact intended production plugin artifacts/configs; merge AuthMe security overrides into the generated AuthMe 5.6.0 config; verify effective values after restart.
+5. **Run live AuthMe tests:** use `docs/authme-live-validation.md` with two disposable clients behind the same public IP. Record evidence and clean up accounts.
+6. **Run operational failure drills:** Discord errors/rate limits, nearly full disk, off-node backup and real isolated restore.
+7. **Complete owner access review:** AuthMe staff passwords, Discord account IDs, LuckPerms nodes, operator list, RCON, secrets and recovery access.
+8. **Revisit release decision:** merge only after current-head CI is green, required release gates are evidenced and the owner explicitly approves. Production deployment is a separate decision.
 
 ## 6. How to run local checks
 
@@ -94,14 +102,14 @@ FAIRPLAY_JAR=plugins/FairPlayRetention/target/FairPlayRetention.jar \
   bash scripts/e2e-staging-test.sh
 ```
 
-The staging script cleans up its disposable Docker container and temp files on exit. Review the script before use and do not run against production Docker resources.
+The staging script cleans up its disposable Docker container and temp files on exit. Review the script before use and do not run against production Docker resources. It now uses one temporary server-root bind mount with plugins under `plugins/`.
 
 ## 7. Operational facts agents must preserve
 
 - AuthMe override file is a merge fragment, not a full config.
 - ProtocolLib 5.4.0 is required for the AuthMe 5.6.0 legacy inventory/tab-completion protections.
-- Registration cap is per source IP; shared-NAT users can be affected.
-- Discord webhook delivery is best-effort and may drop events; preserve local logs/database records.
+- Registration cap is per-source-IP; shared-NAT users can be affected.
+- Discord webhook delivery is best-effort and may drop events; local Bukkit server logs are the immediate audit record but are not tamper-proof.
 - Backup script cannot independently verify server shutdown; `SERVER_STOPPED=true` is an operator assertion.
 - Fake-age backup tests do not prove cryptographic integrity or restore viability.
 - Staging success does not authorize production deployment.
