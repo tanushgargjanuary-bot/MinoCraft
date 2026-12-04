@@ -16,6 +16,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.server.ServerCommandEvent;
 import org.bukkit.entity.Projectile;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -288,6 +289,18 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         long now = indiaClock.millis();
         combatLockout.record(attacker.getUniqueId(), now);
         combatLockout.record(victim.getUniqueId(), now);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onConsoleModerationCommand(ServerCommandEvent event) {
+        String raw = event.getCommand().trim();
+        if (raw.isEmpty()) return;
+        String root = raw.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+        int colon = root.lastIndexOf(':');
+        if (colon >= 0) root = root.substring(colon + 1);
+        if (moderationCommands.contains(root)) {
+            sendWebhook(staffWebhookEnv, "Console moderation command: /" + raw);
+        }
     }
 
     private boolean isStaff(Player player) {
