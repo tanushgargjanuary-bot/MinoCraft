@@ -21,4 +21,4 @@ configs/plugins/FairPlayRetention/secrets.yml
 
 # Generated local Docker staging data and downloaded plugin binaries
 staging/server/
-staging/plugins/*.jar
+staging/plugins/
