@@ -6,15 +6,16 @@ trial-group: trial_vip
 restricted-group: restricted
 pass-group: pass
 default-group: default
+bypass-permission: fairplayretention.bypass
 
-# These commands are blocked for restricted users. Do not add commands needed
-# to access unranked modes. Leading slash is optional.
+# Commands blocked for restricted users. Keep unranked commands out of this list.
 gated-commands:
   - ranked
   - rematch
   - spectate
 
-# Optional permission nodes also gated after free time is exhausted.
+# Grant these LuckPerms nodes only to trial_vip and pass groups.
+# These nodes are explicit exceptions to the daily free allowance.
 gated-permissions:
   - fairplayretention.ranked
   - fairplayretention.rematch
@@ -28,7 +29,6 @@ storage:
     username: ""
     password: ""
     parameters: "useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata"
-  # Used automatically when any required MySQL field is blank.
   h2-file: "data/fairplay-retention"
 
 combat:
