@@ -2,6 +2,17 @@
 
 This is a chronological engineering record. New entries go at the top, below this introduction. Do not rewrite historical test outcomes; append corrections when new evidence supersedes them.
 
+## 2026-12-04 — Repository review and follow-up hardening
+
+- **CI regression:** Workflow 47333866222 on prior head `7b506bf0ac207da2ca298d17ee7676c9507f3d93` passed build but failed staging-e2e because the Docker staging server log did not report ProtocolLib enabled. The failure log did not include a useful plugin-specific exception; it only showed AuthMe and FairPlayRetention startup. The server-smoke job was still running at the time of inspection.
+- **Staging correction:** Replaced overlapping `/data` and `/data/plugins` Docker bind mounts with one server-root `/data` mount and `plugins/` beneath it. Added host-side plugin descriptor validation, container-side JAR visibility checks and targeted startup diagnostics when ProtocolLib/AuthMe do not report enablement.
+- **Moderation audit gap:** Added `ban`, `tempban` and `tempmute` to the default moderation audit/combat-lock command list. The staff-duration guard already recognized these roots, but the separate audit list omitted them.
+- **Local audit durability:** FairPlayRetention now writes report, moderation and pass-grant audit messages through the Bukkit logger before attempting best-effort Discord delivery. Control characters are stripped to prevent log-line injection. The report response no longer claims that Discord delivery definitely succeeded.
+- **Documentation:** Updated staging instructions, plugin README, Phase 3 operations guide and root README to describe the single-volume staging layout, local audit-log semantics and actual moderation coverage.
+- **CI evidence:** Workflow 47334676218 on the intermediate head passed build but its server-smoke and staging-e2e jobs were cancelled when later branch commits triggered a newer workflow. It is not a passing full-workflow result. A fresh workflow on the final post-fix head is required.
+- **Not performed:** No live AuthMe two-client test, Discord outage drill, quota exhaustion simulation, real encrypted restore, owner access review or production deployment.
+- **Release decision:** Hold merge until the final-head CI run is green and remaining live security/recovery gates are evidenced. Production deployment remains a separate owner decision.
+
 ## 2026-12-04 — Repository handoff and documentation coherence
 
 - **Scope:** Prepare the Phase 3 branch for an orderly pause and transfer to another agent. No production or live-server operation.
