@@ -18,3 +18,7 @@ secrets/
 # Live plugin secrets (example templates remain tracked)
 configs/plugins/FairPlayRetention/secrets.yml
 **/FairPlayRetention/secrets.yml
+
+# Generated local Docker staging data and downloaded plugin binaries
+staging/server/
+staging/plugins/*.jar
