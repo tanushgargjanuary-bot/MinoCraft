@@ -55,7 +55,8 @@ This is historical evidence only; later branch changes require new CI evidence.
 - Workflow [47333866222](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47333866222) on `7b506bf0ac207da2ca298d17ee7676c9507f3d93`: build passed, staging-e2e failed because ProtocolLib was not reported enabled in the container log; server-smoke was still running when reviewed.
 - Workflow [47334676218](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47334676218) on an intermediate head: build passed; other jobs were cancelled by subsequent branch pushes.
 - Workflow [47335128171](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47335128171) on another intermediate head: build passed; other jobs were cancelled by subsequent branch pushes.
-- The follow-up changes replace overlapping Docker mounts with one `/data` mount and add visibility/descriptor diagnostics. They also add local audit logging, missing moderation roots and rejection of zero-length punishment durations. These changes must pass a fresh full workflow on the exact latest branch head.
+- Workflow [47335341896](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47335341896): build passed; staging-e2e failed on a false-negative ProtocolLib enablement assertion even though the server log shows the plugin enabled; server-smoke was still running when the branch was updated.
+- The false negative was caused by `set -o pipefail` combined with `tail | grep -q` (early grep exit can SIGPIPE tail). Staging now greps the log files directly. This fix needs a fresh full workflow on the exact latest branch head.
 
 ### Not verified / still release-blocking
 
