@@ -17,7 +17,7 @@ final class UsageStore implements Closeable {
         initialize();
     }
 
-    static UsageStore open(Path dataFolder, String host, int port, String database,
+    static UsageStore open(Path dataFolder, String h2File, String host, int port, String database,
                            String username, String password, String parameters) throws SQLException {
         HikariConfig cfg = new HikariConfig();
         cfg.setPoolName("MinoCraft-FairPlayRetention");
@@ -33,7 +33,9 @@ final class UsageStore implements Closeable {
             cfg.setPassword(password);
             cfg.setDriverClassName("in.minocraft.fairplay.lib.mysql.cj.jdbc.Driver");
         } else {
-            String file = dataFolder.resolve("fairplay-retention").toAbsolutePath().toString().replace("\\", "/");
+            Path configured = Path.of(h2File == null || h2File.isBlank() ? "data/fairplay-retention" : h2File);
+            if (!configured.isAbsolute()) configured = dataFolder.resolve(configured);
+            String file = configured.toAbsolutePath().toString().replace("\\", "/");
             cfg.setJdbcUrl("jdbc:h2:file:" + file + ";DB_CLOSE_ON_EXIT=FALSE;AUTO_SERVER=TRUE");
             cfg.setDriverClassName("in.minocraft.fairplay.lib.h2.Driver");
         }
