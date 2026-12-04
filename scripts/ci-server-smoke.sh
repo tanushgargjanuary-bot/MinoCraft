@@ -6,7 +6,10 @@ WORK="$(mktemp -d)"
 SERVER_URL="https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/226/downloads/paperclip"
 SERVER_SHA256="ac73146b275230cbd0612ef0f3d6b40333abd3182beae457cad5321efff6359b"
 PLUGINS="$WORK/plugins"
-mkdir -p "$PLUGINS" "$WORK/logs"
+mkdir -p "$PLUGINS" "$WORK/logs" "$PLUGINS/ViaVersion" "$PLUGINS/AuthMe"
+cat > "$PLUGINS/ViaVersion/config.yml" <<'YAML'
+fix-1_21-placement-rotation: false
+YAML
 
 cleanup() {
   if [[ -n "${CONSOLE_FD:-}" ]]; then
@@ -131,7 +134,7 @@ if grep -Eiq "Could not load .*plugins|Error occurred while enabling|Exception l
   exit 1
 fi
 
-for plugin in LuckPerms AuthMe SkinsRestorer ViaVersion Grim DiscordSRV spark FairPlayRetention; do
+for plugin in LuckPerms AuthMe SkinsRestorer ViaVersion GrimAC DiscordSRV spark FairPlayRetention; do
   if ! grep -Eiq "Enabling ${plugin}([[:space:]v]|$)" "$LOG"; then
     echo "Expected plugin did not report enabled: ${plugin}" >&2
     cat "$LOG" >&2
