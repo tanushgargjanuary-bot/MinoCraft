@@ -1,5 +1,4 @@
 # Run each command from server console in order.
-lp creategroup default
 lp creategroup restricted
 lp creategroup trial_vip
 lp creategroup supporter
