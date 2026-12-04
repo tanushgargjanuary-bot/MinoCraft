@@ -1,7 +1,7 @@
 name: Build and production smoke test
 on:
   push:
-    branches: [main, "phase-1/**"]
+    branches: [main, "phase-1/**", "phase-3/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
