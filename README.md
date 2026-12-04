@@ -7,8 +7,8 @@ Server-as-code for an Indian Minecraft 1.8.8/1.8.9 cracked PvP server.
 - `configs/server/` — server properties and Java 17 launch script
 - `configs/plugins/` — plugin configuration and compatibility notes
 - `plugins/FairPlayRetention/` — Java 17 plugin, tests and Maven build
-- `docs/` — deployment and production-readiness gates
-- `scripts/` — safe maintenance scripts
+- `docs/` — deployment, project state, work log and production-readiness gates
+- `scripts/` — safe maintenance, backup and staging scripts
 
 ## Phase 1 runtime
 
@@ -56,6 +56,25 @@ These are version-pinned upstream sources/download pages for the intended 1.8.8 
 - `/howitworks` uses configurable lines and funding placeholders.
 - `/report <player> <reason>` has a per-player cooldown.
 
-Build locally with `cd plugins/FairPlayRetention && mvn clean verify`. GitHub Actions runs Maven unit tests and a headless PandaSpigot 1.8.8 build 226 boot smoke test with pinned Java 17 plugin artifacts; it verifies the server SHA256 and fails on plugin load exceptions.
+## Phase 3 operations and verification
 
-See [docs/production-readiness.md](docs/production-readiness.md) before deploying. LuckPerms rank setup is in [configs/plugins/LuckPerms/](configs/plugins/LuckPerms/). Local Docker staging instructions are in [staging/README.md](staging/README.md); use `docker-compose.staging.yml` and `scripts/check-staging-logs.ps1` on Windows Docker Desktop.
+Read [the Phase 3 operations runbook](docs/phase-3-operations.md) and [production readiness gates](docs/production-readiness.md) before deployment. The runbook covers cracked-mode AuthMe boundaries, staff Discord identity verification, Discord webhook failure behaviour, encrypted off-node backups and staging requirements.
+
+Run the plugin tests with:
+
+```bash
+cd plugins/FairPlayRetention
+mvn clean verify
+```
+
+Run the encrypted-backup safety harness (uses a fake age command; this is not a cryptographic test):
+
+```bash
+bash scripts/test-backup-encrypted.sh
+```
+
+The backup safety test checks fail-closed guards, retention ordering, temporary-file permissions and cleanup. A real age-encrypted backup and isolated decrypt/restore drill are still required before production.
+
+GitHub Actions runs Maven unit tests, shell/backup safety checks, a headless PandaSpigot 1.8.8 build 226 boot smoke test, and a Docker staging E2E. Treat only checks completed on the current PR head as valid evidence.
+
+LuckPerms rank setup is in [configs/plugins/LuckPerms/](configs/plugins/LuckPerms/). Local Docker staging instructions are in [staging/README.md](staging/README.md); use `docker-compose.staging.yml` and `scripts/check-staging-logs.ps1` on Windows Docker Desktop. Current handoff status is in [docs/PROJECT-STATE.md](docs/PROJECT-STATE.md), with chronological changes in [docs/WORKLOG.md](docs/WORKLOG.md).
