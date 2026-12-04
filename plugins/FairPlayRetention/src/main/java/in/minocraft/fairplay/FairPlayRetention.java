@@ -56,7 +56,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
     private List<String> gatedCommands, moderationCommands;
     private List<String> gatedPermissions;
     private String ownerWebhookUrl, staffWebhookUrl;
-    private final AtomicLong webhookNextAllowedAtNanos = new AtomicLong();
+    private final Map<String, AtomicLong> webhookRateBuckets = new ConcurrentHashMap<>();
     private final AtomicLong webhookBackoffUntilNanos = new AtomicLong();
     private final AtomicLong webhookFailureCount = new AtomicLong();
     private final AtomicBoolean webhookInFlight = new AtomicBoolean(false);
@@ -370,10 +370,11 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         // One shared 4 req/s ceiling for both webhooks. Messages are dropped, never queued.
         long now = System.nanoTime();
         if (now < webhookBackoffUntilNanos.get()) return;
+        AtomicLong globalBucket = webhookRateBuckets.computeIfAbsent("discord-global", ignored -> new AtomicLong());
         while (true) {
-            long next = webhookNextAllowedAtNanos.get();
+            long next = globalBucket.get();
             if (now < next) return;
-            if (webhookNextAllowedAtNanos.compareAndSet(next, now + Duration.ofMillis(250).toNanos())) break;
+            if (globalBucket.compareAndSet(next, now + Duration.ofMillis(250).toNanos())) break;
         }
 
         if (!webhookInFlight.compareAndSet(false, true)) return;
