@@ -39,13 +39,12 @@ download "https://github.com/SkinsRestorer/SkinsRestorer/releases/download/15.12
 download "https://github.com/ViaVersion/ViaVersion/releases/download/5.12.3/ViaVersion-5.12.3.jar" "$PLUGINS/ViaVersion.jar"
 download "https://cdn.modrinth.com/data/LJNGWSvH/versions/baDrVvfo/grimac-bukkit-2.3.74.jar" "$PLUGINS/GrimAC.jar"
 download "https://github.com/DiscordSRV/DiscordSRV/releases/download/v1.30.5/DiscordSRV-Build-1.30.5.jar" "$PLUGINS/DiscordSRV.jar"
-# Spiget's version endpoint resolves the exact 1.10.119 resource version.
-SPARK_VERSION_ID="$(curl --fail --location --silent --show-error 'https://api.spiget.org/v2/resources/57242/versions?size=100' | jq -r '.[] | select(.name == "1.10.119") | .id' | head -n 1)"
-if [[ -z "$SPARK_VERSION_ID" || "$SPARK_VERSION_ID" == "null" ]]; then
-  echo "Could not resolve pinned spark 1.10.119 from Spiget." >&2
+# Official spark download endpoint; enforce the repository's pinned version from its plugin descriptor.
+download "https://spark.lucko.me/download" "$PLUGINS/spark.jar"
+if ! unzip -p "$PLUGINS/spark.jar" plugin.yml | grep -Eq '^version:[[:space:]]*1\\.10\\.119([[:space:]]|$)'; then
+  echo "spark download is not the pinned 1.10.119 build." >&2
   exit 1
 fi
-download "https://api.spiget.org/v2/resources/57242/versions/$SPARK_VERSION_ID/download" "$PLUGINS/spark.jar"
 
 if [[ ! -f "$ROOT/artifacts/FairPlayRetention.jar" ]]; then
   echo "Missing downloaded FairPlayRetention CI artifact." >&2
