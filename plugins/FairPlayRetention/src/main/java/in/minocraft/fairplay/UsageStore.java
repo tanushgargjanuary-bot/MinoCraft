@@ -39,7 +39,7 @@ final class UsageStore implements Closeable {
             if (!configured.isAbsolute()) configured = dataFolder.resolve(configured);
             if (configured.getParent() != null) Files.createDirectories(configured.getParent());
             String file = configured.toAbsolutePath().toString().replace("\\", "/");
-            cfg.setJdbcUrl("jdbc:h2:file:" + file + ";DB_CLOSE_ON_EXIT=FALSE;AUTO_SERVER=TRUE");
+            cfg.setJdbcUrl("jdbc:h2:file:" + file + ";DB_CLOSE_ON_EXIT=FALSE");
             cfg.setDriverClassName("org.h2.Driver");
         }
         cfg.setAutoCommit(true);
