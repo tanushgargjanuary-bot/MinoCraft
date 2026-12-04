@@ -40,10 +40,16 @@ download "https://github.com/ViaVersion/ViaVersion/releases/download/5.12.3/ViaV
 download "https://cdn.modrinth.com/data/LJNGWSvH/versions/baDrVvfo/grimac-bukkit-2.3.74.jar" "$PLUGINS/GrimAC.jar"
 download "https://github.com/DiscordSRV/DiscordSRV/releases/download/v1.30.5/DiscordSRV-Build-1.30.5.jar" "$PLUGINS/DiscordSRV.jar"
 # Build spark 1.10.119 from its exact upstream source commit. Spigot's binary endpoint
-# rejects unauthenticated CI downloads, so compile the pinned Bukkit artifact reproducibly.
+# rejects unauthenticated CI downloads, and the historical bytesocks snapshot is no longer hosted.
 git clone --filter=blob:none https://github.com/lucko/spark.git "$WORK/spark-src"
 git -C "$WORK/spark-src" checkout --detach 368ba2fdcf38f256812d558ea81f62bd6f7a43cc
+git clone --filter=blob:none https://github.com/lucko/bytesocks-java-client.git "$WORK/bytesocks-src"
+git -C "$WORK/bytesocks-src" checkout --detach b6147dcc8a9f1265ccf1491147d427fcfa7d2e27
+mvn --batch-mode --no-transfer-progress -f "$WORK/bytesocks-src/pom.xml" -DskipTests package
+cp "$WORK/bytesocks-src/target/bytesocks-java-client-1.0-SNAPSHOT.jar" "$WORK/spark-src/bytesocks-java-client.jar"
 sed -i "s/patchVersion = determinePatchVersion()/patchVersion = '119'/" "$WORK/spark-src/build.gradle"
+sed -i "s@implementation('me.lucko:bytesocks-java-client:1.0-20230828.145440-5') {@implementation files('../bytesocks-java-client.jar')\n    implementation 'org.java-websocket:Java-WebSocket:1.5.4'\n    // Historical bytesocks snapshot is built from the pinned upstream commit above.\n    /*@" "$WORK/spark-src/spark-common/build.gradle"
+sed -i '/exclude(module: '\''slf4j-api'\'')/,+1d' "$WORK/spark-src/spark-common/build.gradle"
 (
   cd "$WORK/spark-src"
   ./gradlew --no-daemon :spark-bukkit:shadowJar
