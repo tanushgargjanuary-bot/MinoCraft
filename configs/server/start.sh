@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../../server"
 JAR="${SERVER_JAR:-server.jar}"
 [[ -f "$JAR" ]] || { echo "Missing $JAR. Upload the selected server jar." >&2; exit 1; }
 exec java \
-  -Xms1600M -Xmx1600M \
+  -Xms1300M -Xmx1300M \
   -XX:+UseG1GC \
   -XX:+ParallelRefProcEnabled \
   -XX:MaxGCPauseMillis=100 \
