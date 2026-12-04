@@ -1,5 +1,6 @@
 # Merge into the generated DiscordSRV config.yml; keep its existing BotToken/Channels.
-# Keep the console channel ID private/configured locally. [error] excludes INFO/WARN levels.
+# Replace with the private Discord console text-channel ID. [error] excludes INFO/WARN levels.
+DiscordConsoleChannelId: "REPLACE_WITH_CONSOLE_CHANNEL_ID"
 DiscordConsoleChannelLevels: [error]
 DiscordConsoleChannelFilters:
   ".*\[INFO\].*": ""
