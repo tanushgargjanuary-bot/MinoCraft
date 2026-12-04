@@ -29,6 +29,8 @@ docker compose -f docker-compose.staging.yml config -q
 [[ -s "$ARTIFACT" ]] || { echo "Missing FairPlayRetention artifact: $ARTIFACT" >&2; exit 1; }
 
 mkdir -p "$PLUGIN_DIR" "$SERVER_DIR/logs"
+# The itzg image runs as a non-root UID; grant its container user write access to temp mounts.
+chmod 0777 "$WORK" "$PLUGIN_DIR" "$SERVER_DIR"
 cp "$ARTIFACT" "$PLUGIN_DIR/FairPlayRetention.jar"
 if [[ ! -s "$PLUGIN_DIR/LuckPerms.jar" ]]; then
   curl --fail --location --retry 3 --retry-delay 2 --silent --show-error \
