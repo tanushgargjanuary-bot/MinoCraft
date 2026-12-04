@@ -93,7 +93,10 @@ mkfifo "$WORK/console.in"
 
 echo "Starting headless PandaSpigot (90-second readiness timeout)"
 JAVA17_BIN="${JAVA_HOME_17_X64:-$JAVA_HOME}/bin/java"
-"$JAVA17_BIN" -Xms1300M -Xmx1300M -XX:+UseG1GC -XX:MaxGCPauseMillis=100 -jar "$WORK/server.jar" nogui < "$WORK/console.in" > "$WORK/console.log" 2>&1 &
+(
+  cd "$WORK"
+  "$JAVA17_BIN" -Xms1300M -Xmx1300M -XX:+UseG1GC -XX:MaxGCPauseMillis=100 -jar "$WORK/server.jar" nogui < "$WORK/console.in" > "$WORK/console.log" 2>&1
+) &
 SERVER_PID=$!
 exec 3> "$WORK/console.in"
 CONSOLE_FD=1
