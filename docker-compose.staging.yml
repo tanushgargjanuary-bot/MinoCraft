@@ -20,7 +20,7 @@ services:
       JVM_OPTS: "-XX:+UseG1GC -XX:MaxGCPauseMillis=100"
     volumes:
       - ./staging/server:/data
-      - ./staging/plugins:/plugins:ro
+      - ./staging/plugins:/data/plugins:ro
     mem_limit: 2g
     cpus: 2.0
     stdin_open: true
