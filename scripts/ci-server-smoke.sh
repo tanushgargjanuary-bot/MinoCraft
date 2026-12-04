@@ -47,7 +47,16 @@ git clone --filter=blob:none https://github.com/lucko/bytesocks-java-client.git 
 git -C "$WORK/bytesocks-src" checkout --detach b6147dcc8a9f1265ccf1491147d427fcfa7d2e27
 mvn --batch-mode --no-transfer-progress -f "$WORK/bytesocks-src/pom.xml" -DskipTests package
 cp "$WORK/bytesocks-src/target/bytesocks-java-client-1.0-SNAPSHOT.jar" "$WORK/spark-src/bytesocks-java-client.jar"
-sed -i "s/patchVersion = determinePatchVersion()/patchVersion = '119'/" "$WORK/spark-src/build.gradle"
+python3 - "$WORK/spark-src/build.gradle" <<'PY'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+text = path.read_text()
+old = "pluginVersion = baseVersion + '.' + patchVersion"
+if old not in text:
+    raise SystemExit("Could not find spark pluginVersion expression to pin.")
+path.write_text(text.replace(old, "pluginVersion = '1.10.119'", 1))
+PY
 python3 - "$WORK/spark-src/spark-common/build.gradle" <<'PY'
 from pathlib import Path
 import sys
