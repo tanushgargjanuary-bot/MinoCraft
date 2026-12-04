@@ -10,7 +10,7 @@ This is a chronological engineering record. New entries go at the top, below thi
 - **Startup consistency:** Converted `configs/server/start.sh` into a wrapper for the checksum-verifying `scripts/production-start.sh` and added the wrapper to CI shell syntax validation.
 - **Handoff:** Added root `AGENTS.md` and `docs/AGENT-HANDOFF.md` with mandatory reading order, safety boundaries, verification commands, current evidence and prioritized next work.
 - **Navigation:** Reworked root README as the canonical entry point; clarified architecture, deployment, staging and production readiness docs.
-- **Evidence:** Workflow 47330137866 passed build, server-smoke and staging-e2e on commit `b96f2fa25ee088bf088e7bc178c562206a8ee97a`. Later docs commits require checking CI on their resulting head SHA.
+- **Evidence:** Workflow 47330137866 passed build, server-smoke and staging-e2e on commit `b96f2fa25ee088bf088e7bc178c562206a8ee97a`. Subsequent handoff documentation, startup-wrapper and CI syntax-validation commits require checking CI on their resulting head SHA.
 - **Not performed:** No live AuthMe client test, production deployment, Discord outage drill, 5 GB quota simulation, real encrypted restore or owner access review.
 - **Release decision:** Keep PR #4 open/unmerged and production undeployed until all release gates have evidence and the owner explicitly approves.
 
