@@ -58,4 +58,4 @@ These are version-pinned upstream sources/download pages for the intended 1.8.8 
 
 Build locally with `cd plugins/FairPlayRetention && mvn clean verify`. GitHub Actions runs Maven unit tests and a headless PandaSpigot 1.8.8 build 226 boot smoke test with pinned Java 17 plugin artifacts; it verifies the server SHA256 and fails on plugin load exceptions.
 
-See [docs/production-readiness.md](docs/production-readiness.md) before deploying. LuckPerms rank setup is in [configs/plugins/LuckPerms/](configs/plugins/LuckPerms/). Local Docker staging instructions are in [staging/README.md](staging/README.md); use `docker-compose.staging.yml` and `scripts/check-staging-logs.ps1` on Windows Docker Desktop.
+See [docs/production-readiness.md](docs/production-readiness.md) before deploying. The verified runtime limitation for outbound TLS is recorded in [docs/quantum-readiness.md](docs/quantum-readiness.md). LuckPerms rank setup is in [configs/plugins/LuckPerms/](configs/plugins/LuckPerms/). Local Docker staging instructions are in [staging/README.md](staging/README.md); use `docker-compose.staging.yml` and `scripts/check-staging-logs.ps1` on Windows Docker Desktop.
