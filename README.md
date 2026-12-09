@@ -2,7 +2,7 @@
 
 Server-as-code for a cracked-mode Indian Minecraft PvP server targeting Minecraft 1.8.8/1.8.9.
 
-> **Current state:** Phase 3 operational-hardening work is on `phase-3/operational-readiness`, PR #4 is open, and production has not been deployed. This repository is not a one-click production installer. Read [the agent handoff](docs/AGENT-HANDOFF.md) and [project state](docs/PROJECT-STATE.md) before changing or operating it.
+> **Current state:** Phases 1–3 are merged on `main`; the 2026-12-09 completion pass closed the remaining open PRs (#3, #5, #6) with their content ported. Production has not been deployed and the live security/recovery release gates are still open. This repository is not a one-click production installer. Read [the agent handoff](docs/AGENT-HANDOFF.md) and [project state](docs/PROJECT-STATE.md) before changing or operating it.
 
 ## Start here
 
@@ -70,7 +70,7 @@ The plugin has no StrikePractice/Duels API dependency. Its configurable integrat
 - Ranked/rematch/spectate command gating is configured in `config.yml`.
 - Paid pass expiry is an integration API, not a payment processor.
 - Staff moderation guard enforces configured command/duration constraints; command syntax must match the exact installed moderation plugin.
-- Reports and moderation audit events are written to the local server log before best-effort Discord delivery. Logs must be retained/backed up; they are not tamper-proof external audit storage.
+- Reports and moderation audit events are written to the local server log before best-effort Discord delivery. Logs must be retained/backed up; they are not tamper-proof external audit storage. The outbound TLS posture of these webhook calls is recorded in [docs/quantum-readiness.md](docs/quantum-readiness.md).
 
 See [FairPlayRetention README](plugins/FairPlayRetention/README.md) and [architecture](docs/architecture.md).
 
@@ -105,4 +105,4 @@ The backup harness uses a fake `age` executable. It tests fail-closed control fl
 - Never grant staff permissions based only on Minecraft names or Discord display names.
 - Never use the backup script against a running server; `SERVER_STOPPED=true` is an operator assertion, not an automatic process check.
 - Never treat a CI plugin-load pass as live authentication/security proof.
-- Merge PR #4 only after current-head CI is green, required live security/recovery gates are evidenced, and the owner explicitly approves. Production deployment requires a separate explicit owner decision.
+- Never deploy production without a separate explicit owner decision after the release gates in [docs/production-readiness.md](docs/production-readiness.md) have recorded evidence.
