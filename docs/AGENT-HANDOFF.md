@@ -5,13 +5,12 @@
 ## 1. Current repository state
 
 - Repository: `tanushgargjanuary-bot/MinoCraft` (private).
-- Active branch: `phase-3/operational-readiness`.
-- Pull request: [#4 — Phase 3: operational security and Docker staging E2E](https://github.com/tanushgargjanuary-bot/MinoCraft/pull/4).
-- PR status at last inspection: open, not merged.
+- Branch state after the 2026-12-09 completion pass: `main` contains Phases 1–3 (PRs #1, #2, #4 merged); completion work (ports of PRs #3/#5/#6 plus state-doc updates) landed from `arena/1ca2b0f0-minocraft`.
+- PRs #3, #5 and #6 were reviewed, found conflicting with the Phase 3 merge, closed with their content ported: `docs/quantum-readiness.md`, `.github/dependabot.yml`, `.pre-commit-config.yaml`, and Docker staging server-JAR checksum verification.
 - Production: not deployed by this work.
 - Current implementation target: PandaSpigot 1.8.8 build 226, Java 17, 2 GiB node, 1,300 MiB heap, 30-player cap.
 - Authentication mode: `online-mode=false`; AuthMe is mandatory identity boundary.
-- Latest follow-up work: single-volume Docker staging mount, plugin JAR/descriptor/container visibility diagnostics, local audit logging, and moderation command coverage. Check exact branch head and CI before relying on these changes.
+- Latest follow-up work: single-volume Docker staging mount, plugin JAR/descriptor/container visibility diagnostics, local audit logging, moderation command coverage, and host-side plus in-container verification of the pinned server JAR SHA-256. Check exact branch head and CI before relying on these changes.
 
 ## 2. What is implemented
 
@@ -41,7 +40,15 @@ Other plugin versions appear in README and plugin notes. They still need exact a
 
 ## 4. Verified vs unverified
 
-### Historical CI evidence
+### Current CI evidence (2026-12-09)
+
+- Workflow [47335769587](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47335769587) passed build, server-smoke and staging-e2e on Phase 3 head `5111acf650e5d29c256af52b0b43d8e4d8dec923`, which was squash-merged to main as `4a533a9`.
+- Workflow [48411875763](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/48411875763) passed all three jobs on main `4a533a9` immediately after that merge.
+- PR #6's original workflow [48045867302](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/48045867302) failed with a runner-level error before any step ran; a re-run passed build and server-smoke.
+
+These runs prove Maven tests, shell/backup harness checks, the headless PandaSpigot 226 plugin smoke and the Docker staging E2E (including the new server-JAR checksum verification) for those exact SHAs only.
+
+### Historical CI evidence (pre-merge, for context)
 
 Workflow [47330137866](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47330137866) passed all three jobs on commit `b96f2fa25ee088bf088e7bc178c562206a8ee97a`:
 - Maven/package, shell syntax and encrypted-backup safety harness.
@@ -76,14 +83,15 @@ Do not turn any item above into a passed result without actual evidence.
 
 ## 5. Recommended next actions
 
-1. **Re-establish state:** fetch the latest branch head, PR #4 metadata, workflow status and diff against `main`. Confirm no external commits appeared after this handoff.
-2. **Validate current head:** require build, server-smoke and staging-e2e all green on the exact current SHA. Inspect failure logs rather than treating a plugin-load assertion as sufficient.
-3. **Validate the code path:** review local audit logging, moderation command aliases, and staging plugin directory visibility. Ensure the Bukkit server log is preserved by the host's log rotation/backup process.
-4. **Make staging faithful:** use exact intended production plugin artifacts/configs; merge AuthMe security overrides into the generated AuthMe 5.6.0 config; verify effective values after restart.
-5. **Run live AuthMe tests:** use `docs/authme-live-validation.md` with two disposable clients behind the same public IP. Record evidence and clean up accounts.
-6. **Run operational failure drills:** Discord errors/rate limits, nearly full disk, off-node backup and real isolated restore.
-7. **Complete owner access review:** AuthMe staff passwords, Discord account IDs, LuckPerms nodes, operator list, RCON, secrets and recovery access.
-8. **Revisit release decision:** merge only after current-head CI is green, required release gates are evidenced and the owner explicitly approves. Production deployment is a separate decision.
+Repository-side phases are merged. Everything below needs a reachable staging host, Minecraft clients, off-node storage or the owner; none of it can be closed from repository edits alone.
+
+1. **Re-verify state:** fetch the latest `main` head and its workflow status. A green run is evidence only for the exact SHA shown.
+2. **Make staging faithful:** use exact intended production plugin artifacts/configs; merge AuthMe security overrides into the generated AuthMe 5.6.0 config; verify effective values after restart.
+3. **Run live AuthMe tests:** use `docs/authme-live-validation.md` with two disposable clients behind the same public IP. Record evidence and clean up accounts.
+4. **Run operational failure drills:** Discord errors/rate limits, nearly full disk, off-node backup and real isolated restore.
+5. **Complete owner access review:** AuthMe staff passwords, Discord account IDs, LuckPerms nodes, operator list, RCON, secrets and recovery access.
+6. **Run capacity and compatibility tests:** 5/15/30 player load measurements and the 1.8.8/1.8.9/ViaVersion client matrix.
+7. **Revisit release decision:** record evidence per gate in `docs/production-readiness.md`; production deployment requires a separate explicit owner decision.
 
 ## 6. How to run local checks
 

@@ -1,27 +1,23 @@
 # MinoCraft project state
 
-**Updated:** 2026-12-04  
-**Active branch:** `phase-3/operational-readiness`  
-**Pull request:** [#4 — Phase 3 operational security and Docker staging E2E](https://github.com/tanushgargjanuary-bot/MinoCraft/pull/4)  
-**Production:** Not deployed by this work.  
-**Current release decision:** Hold. Final-head CI and live authentication, operational recovery and owner approval gates remain incomplete.
+- **Updated:** 2026-12-09
+- **Repository:** `main` contains Phases 1–3 (PRs [#1](https://github.com/tanushgargjanuary-bot/MinoCraft/pull/1), [#2](https://github.com/tanushgargjanuary-bot/MinoCraft/pull/2), [#4](https://github.com/tanushgargjanuary-bot/MinoCraft/pull/4) merged).
+- **Completion pass:** open PRs [#3](https://github.com/tanushgargjanuary-bot/MinoCraft/pull/3), [#5](https://github.com/tanushgargjanuary-bot/MinoCraft/pull/5) and [#6](https://github.com/tanushgargjanuary-bot/MinoCraft/pull/6) became conflicting with the Phase 3 merge, were reviewed, closed with their content ported (quantum TLS audit doc, dependabot/pre-commit standards, staging server-JAR checksum verification), and recorded in the work log.
+- **Production:** Not deployed.
+- **Current release decision:** Repository-side phases are complete. Production release remains on hold until the live security/recovery gates below have evidence and the owner explicitly approves.
 
 ## Executive state
 
 MinoCraft is a cracked-mode Minecraft 1.8.8/1.8.9 PvP server-as-code project. The current target is PandaSpigot 1.8.8 build 226, Java 17, a 2 GiB shared host, 1,300 MiB JVM heap and a 30-player cap. AuthMe is the identity boundary because `online-mode=false`.
 
-The Phase 3 branch contains FairPlayRetention, pinned server/plugin dependencies, AuthMe/Discord/LuckPerms configuration fragments, CI smoke/staging workflows, encrypted backup and maintenance scripts, and operational documentation.
+The repository contains FairPlayRetention, pinned server/plugin dependencies, AuthMe/Discord/LuckPerms configuration fragments, CI smoke/staging workflows, encrypted backup and maintenance scripts, and operational documentation.
 
-## Latest CI evidence
+## CI evidence (current)
 
-- Workflow [47333866222](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47333866222) on commit `7b506bf0ac207da2ca298d17ee7676c9507f3d93`: build passed; staging-e2e failed because the container log did not report ProtocolLib enablement; server-smoke was still running at the time of review.
-- Workflow [47334676218](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47334676218) on an intermediate head: build passed; server-smoke and staging-e2e were cancelled when subsequent branch pushes superseded the run.
-- Workflow [47335128171](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47335128171) on another intermediate head: build passed; server-smoke and staging-e2e were cancelled by subsequent branch pushes.
-- Workflow [47335341896](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47335341896): build passed; staging-e2e failed on a false-negative plugin-enable assertion even though the log shows ProtocolLib enabled; server-smoke was still running when the branch was updated.
-- The false negative came from `set -o pipefail` combined with `tail | grep -q`, where early grep exit can cause tail SIGPIPE. The staging script now searches log files directly. **This correction still needs a fresh full-workflow result on the current head.**
-- Earlier workflow [47330137866](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47330137866) passed all jobs on commit `b96f2fa25ee088bf088e7bc178c562206a8ee97a`. It is historical evidence only, not proof for current branch head.
-
-Always check GitHub Actions for the exact current PR head before treating CI as green.
+- Workflow [47335769587](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47335769587) on Phase 3 head `5111acf650e5d29c256af52b0b43d8e4d8dec923`: build, server-smoke and staging-e2e all passed (2026-12-04). That head was squash-merged to main as `4a533a9`.
+- Workflow [48411875763](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/48411875763) on main `4a533a9` after the Phase 3 merge: build, staging-e2e and server-smoke all passed (2026-12-09).
+- PR #6's original workflow [48045867302](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/48045867302) failed with a runner-level error before any step executed; a re-run on the same head passed build and server-smoke (2026-12-09).
+- Older pre-fix and cancelled runs are historical detail; see [WORKLOG.md](WORKLOG.md). A green run is evidence only for the exact SHA and jobs it shows — re-check GitHub Actions before relying on any of the above for a newer commit.
 
 ## Compatibility pins
 
@@ -43,10 +39,16 @@ Always check GitHub Actions for the exact current PR head before treating CI as 
 - Backup script requires an operator-supplied `SERVER_STOPPED=true`, a separate filesystem and age recipient. Private age identity stays off-node.
 - Routine cron preserves `latest.log` and does not prune backups.
 - FAWE legacy is setup-only, not part of the production plugin runtime.
+- Docker staging now downloads the pinned server JAR on the host, verifies its SHA-256 before container start and re-verifies `/data/server.jar` after boot; a manual compose stack must verify bytes independently.
 
-## Unverified / blocking gates
+## Release gates status
 
-1. Final branch-head CI: build, server-smoke and staging-e2e all green after the staging mount correction.
+Evidenced:
+
+1. Final-head CI: build, server-smoke and staging-e2e green on the merged Phase 3 content — workflows [47335769587](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47335769587) and [48411875763](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/48411875763). CI success still does not prove live behaviour.
+
+Still open — each needs a reachable staging host, Minecraft clients, off-node storage or the owner:
+
 2. Effective AuthMe override applied and verified on reachable staging.
 3. Live pre-auth movement/chat/commands/tab-completion/inventory/container tests.
 4. Two-client same-public-IP session isolation and registration-cap side-effect test.
@@ -54,14 +56,14 @@ Always check GitHub Actions for the exact current PR head before treating CI as 
 6. Discord 429/5xx/timeout/invalid-response failure drill.
 7. Nearly-full 5 GB disk and backup-volume failure drill.
 8. Real age-encrypted off-node backup and isolated decrypt/restore.
-9. Owner review of AuthMe staff accounts, Discord IDs, LuckPerms, operator list, RCON, secrets and recovery.
+9. Owner review of AuthMe staff accounts, Discord IDs, LuckPerms, operator list, RCON, secrets and recovery access.
 10. 5/15/30 player load test and client compatibility matrix.
 
-CI success is not evidence for these items. See [production-readiness.md](production-readiness.md) and [authme-live-validation.md](authme-live-validation.md).
+CI success is not evidence for items 2–10. See [production-readiness.md](production-readiness.md) and [authme-live-validation.md](authme-live-validation.md).
 
 ## Current next-agent instruction
 
-First fetch the latest branch head, PR metadata and workflow jobs. Confirm the staging correction on the exact head. If CI is green, continue with the external live security/recovery gates; do not infer that a plugin-load test proves AuthMe behaviour. If no staging host/two clients or off-node restore environment are available, report those gates as blocked. Do not deploy production without a separate explicit owner decision.
+Re-verify CI on the exact current head before relying on it, then work the open gates in order: reachable staging with the AuthMe override merged into the generated config, the two-client live validation plan in `docs/authme-live-validation.md`, the failure drills (Discord errors, disk quota, real off-node restore), the full production plugin set, the owner access review, and the load/client matrix. Record evidence per gate in `docs/production-readiness.md`. Do not deploy production without a separate explicit owner decision.
 
 ## Source of truth
 
