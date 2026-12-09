@@ -15,9 +15,9 @@ The README is an index, not a substitute for these documents.
 ## Safety and authority
 
 - Treat production as **not deployed** unless a current owner-provided source explicitly proves otherwise.
-- Do not merge PR #4, close it, deploy, restart production, rotate production secrets, alter live player data, or change hosting/panel settings unless the owner explicitly requests that exact action.
+- Do not deploy, restart production, rotate production secrets, alter live player data, or change hosting/panel settings unless the owner explicitly requests that exact action. Merging open pull requests and deploying production are separate decisions.
 - No live server access is implied by repository or GitHub access. Never claim a test was run on a reachable staging/production host unless the connection and test output are present.
-- Keep the working branch `phase-3/operational-readiness` unless the owner directs otherwise. Do not force-push or rewrite shared history.
+- Work on the owner-assigned branch and open a pull request for review; the `phase-3/operational-readiness` branch was merged and retired. Do not force-push or rewrite shared history.
 - Prefer small, reviewable commits. Update the project state and work log when repository behaviour, evidence, risks or next actions change.
 - A green workflow is evidence only for the exact commit SHA and jobs shown by GitHub Actions. Re-check the current PR head before relying on old CI.
 - A checklist item is not proof. Record the test, exact environment/version, result, evidence location and limitations.

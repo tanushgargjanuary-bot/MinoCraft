@@ -4,13 +4,19 @@
 
 ## A. Build and artifact integrity
 
-- [ ] Maven `clean verify` passes on Java 17 for the current commit.
-- [ ] Current PR head SHA has green build, server-smoke and staging-e2e jobs.
+- [x] Maven `clean verify` passes on Java 17 for the current commit.
+- [x] Current PR head SHA has green build, server-smoke and staging-e2e jobs.
 - [ ] FairPlayRetention artifact is retrieved from the exact tested commit and its checksum recorded in the release record.
 - [ ] PandaSpigot 1.8.8 build 226 checksum is verified on the target host.
 - [ ] Every production plugin JAR has an exact version, source URL, platform variant and SHA-256 recorded.
 - [ ] Full intended production plugin set loads together on the pinned server/Java combination; no unreviewed load exceptions.
 - [ ] Any setup-only plugin (including legacy FAWE) is absent from production runtime.
+
+Recorded evidence for the first two A gates (tester: GitHub Actions, ubuntu-latest, Temurin 17, 2026-12-09):
+
+- Workflow [47335769587](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47335769587) on Phase 3 head `5111acf650e5d29c256af52b0b43d8e4d8dec923` (squash-merged to main as `4a533a9`): build (including `mvn clean verify` and `FairPlayRetention.jar` upload), server-smoke and staging-e2e all passed.
+- Workflow [48411875763](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/48411875763) on main `4a533a9` after the Phase 3 merge: build, staging-e2e and server-smoke all passed.
+- These attest to those exact SHAs only. Any later commit requires a fresh green run before the gates can be claimed for it.
 
 ## B. Runtime and capacity
 

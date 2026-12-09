@@ -2,6 +2,17 @@
 
 This is a chronological engineering record. New entries go at the top, below this introduction. Do not rewrite historical test outcomes; append corrections when new evidence supersedes them.
 
+## 2026-12-09 — Repository completion pass (Phases 1–3 merged; open PRs resolved)
+
+- **Owner instruction:** The owner asked to complete the project after a status review. Treated as explicit authorization to merge the reviewed open PRs and finish all repository-side work. Production remains undeployed; live gates were not touched.
+- **Merged PR #4 (Phase 3)** after confirming head `5111acf650e5d29c256af52b0b43d8e4d8dec923` had a fully green workflow (47335769587: build, server-smoke, staging-e2e). Squash-merged to main as `4a533a9`; the resulting main push workflow 48411875763 then passed all three jobs on 2026-12-09.
+- **PR #6 (quantum TLS audit doc):** original workflow 48045867302 failed with a runner-level error before any step executed (empty step list); a re-run passed build and server-smoke. The branch conflicted with the Phase 3 README rewrite, so the content was ported (`docs/quantum-readiness.md` plus a README link) and the PR closed.
+- **PR #5 (automated standards rollout):** conflicted with Phase 3's project-specific `AGENTS.md`. Ported `.pre-commit-config.yaml` unchanged and `.github/dependabot.yml` adapted for this repository (github-actions and maven ecosystems; the pip ecosystem was dropped because the repository contains no Python dependencies). The generic AGENTS.md was already superseded; PR closed.
+- **PR #3 (docs alignment):** its factual fixes (1,300 MiB heap, pinned build-226 wording, staging checksum note) are substantively covered by Phase 3's doc reconciliation. One real gap remained: Docker staging recorded `PANDASPIGOT_SHA256` but nothing enforced it. Ported as a script fix instead of a doc-only fix: `scripts/e2e-staging-test.sh` now downloads the pinned paperclip on the host, verifies its SHA-256 before container start, and re-verifies `/data/server.jar` inside the container after boot; `staging/README.md` documents the verification boundary for manual stacks. PR closed.
+- **State documentation:** README current-state pointer and safety boundary, AGENTS.md branch/merge guidance, AGENT-HANDOFF, PROJECT-STATE and production-readiness evidence entries updated. Production-readiness section A gates 1–2 checked with exact SHAs, run IDs, environment and date recorded.
+- **Not performed:** no live AuthMe two-client test, Discord failure drill, disk-quota drill, real off-node encrypted restore, owner access review, load test or production deployment. Those gates require a reachable staging host, Minecraft clients, off-node storage or the owner.
+- **Release decision:** repository-side Phases 1–3 are complete and merged; production deployment remains a separate explicit owner decision.
+
 ## 2026-12-04 — Repository review and follow-up hardening
 
 - **CI regression:** Workflow 47333866222 on prior head `7b506bf0ac207da2ca298d17ee7676c9507f3d93` passed build but failed staging-e2e because the Docker staging server log did not report ProtocolLib enabled. The failure log did not include a useful plugin-specific exception; it only showed AuthMe and FairPlayRetention startup. The server-smoke job was still running at the time of inspection.

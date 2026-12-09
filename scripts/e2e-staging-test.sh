@@ -60,6 +60,15 @@ curl --fail --location --retry 3 --retry-delay 2 --silent --show-error \
   "$PROTOCOLLIB_URL" --output "$PLUGIN_DIR/ProtocolLib.jar"
 echo "$PROTOCOLLIB_SHA256  $PLUGIN_DIR/ProtocolLib.jar" | sha256sum --check -
 
+# Download the pinned PandaSpigot build 226 artifact on the host and verify its
+# bytes before the container starts. The compose PANDASPIGOT_SHA256 value is
+# only a recorded pin; nothing in the compose file enforces it by itself.
+SERVER_URL="https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/226/downloads/paperclip"
+SERVER_SHA256="ac73146b275230cbd0612ef0f3d6b40333abd3182beae457cad5321efff6359b"
+curl --fail --location --retry 3 --retry-delay 2 --silent --show-error \
+  "$SERVER_URL" --output "$SERVER_DIR/server.jar"
+echo "$SERVER_SHA256  $SERVER_DIR/server.jar" | sha256sum --check -
+
 # Fail before starting Docker if an artifact is missing or its plugin descriptor
 # does not declare the expected Bukkit plugin name.
 for spec in "ProtocolLib:ProtocolLib.jar" "AuthMe:AuthMe.jar" "LuckPerms:LuckPerms.jar" "FairPlayRetention:FairPlayRetention.jar"; do
@@ -98,6 +107,15 @@ done
 if [[ "$ready" -ne 1 ]]; then
   echo "FAIL: server did not reach Done within the strict 120-second deadline." >&2
   docker logs "$CONTAINER" 2>&1 | tail -n 160 >&2 || true
+  exit 1
+fi
+
+# Re-verify the server JAR the container actually booted from. If the image
+# re-downloaded the artifact, this catches a mismatch between the verified
+# host-side bytes and the file inside the container.
+if ! docker exec "$CONTAINER" sh -c "echo '$SERVER_SHA256  /data/server.jar' | sha256sum --check -"; then
+  echo "FAIL: /data/server.jar inside the staging container does not match the pinned PandaSpigot build 226 SHA-256." >&2
+  docker exec "$CONTAINER" ls -la /data/server.jar >&2 || true
   exit 1
 fi
 

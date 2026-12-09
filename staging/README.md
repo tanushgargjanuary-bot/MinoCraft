@@ -1,6 +1,6 @@
 # Local Docker staging
 
-This stack is for disposable local/CI testing, not production hosting. It uses PandaSpigot 1.8.8 build 226 from the fixed build URL in `docker-compose.staging.yml`; the CI script separately verifies the downloaded server checksum. It is not a floating latest-build endpoint.
+This stack is for disposable local/CI testing, not production hosting. It uses PandaSpigot 1.8.8 build 226 from the fixed build URL in `docker-compose.staging.yml`, where the expected hash is recorded as `PANDASPIGOT_SHA256`. The compose environment variable alone does not verify anything, so `scripts/e2e-staging-test.sh` downloads the artifact on the host, checks its SHA-256 before the container starts, and re-verifies `/data/server.jar` inside the container after boot; `scripts/ci-server-smoke.sh` performs the same checksum verification for the headless smoke path. A manual compose stack does not get this automatically — independently verify the downloaded JAR bytes against the pinned SHA-256 before treating a local run as reproducible. It is not a floating latest-build endpoint.
 
 ## Prerequisites
 
