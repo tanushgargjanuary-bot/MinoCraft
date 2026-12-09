@@ -22,22 +22,22 @@ gated-permissions:
   - fairplayretention.spectate
 
 storage:
-  mysql:
-    host: ""
-    port: 3306
-    database: ""
-    username: ""
-    password: ""
-    parameters: "useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata"
+  # MySQL credentials and JDBC URL are read only from plugins/FairPlayRetention/secrets.yml.
+  # A missing secrets file or blank mysql-url selects this persistent H2 file.
   h2-file: "data/fairplay-retention"
 
 combat:
   lock-seconds: 300
+  # Include all supported punishment roots so allowed attempts are audited and
+  # checked against the combat lock. Verify aliases against the installed plugin.
   moderation-commands:
-    - freeze
+    - ban
+    - tempban
     - mute
+    - tempmute
     - warn
     - kick
+    - freeze
 
 discord:
   owner-webhook-env: FAIRPLAY_OWNER_WEBHOOK

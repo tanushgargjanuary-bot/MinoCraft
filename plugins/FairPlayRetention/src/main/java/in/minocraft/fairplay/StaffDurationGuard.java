@@ -39,7 +39,12 @@ final class StaffDurationGuard {
         if (input == null || input.isBlank()) return null;
         String value = input.trim().toLowerCase(Locale.ROOT);
         if (value.matches("\\d+")) {
-            try { return Long.parseLong(value); } catch (NumberFormatException ex) { return null; }
+            try {
+                long seconds = Long.parseLong(value);
+                return seconds > 0 ? seconds : null;
+            } catch (NumberFormatException ex) {
+                return null;
+            }
         }
         Matcher matcher = PART.matcher(value);
         int end = 0;
@@ -59,6 +64,6 @@ final class StaffDurationGuard {
             catch (ArithmeticException ex) { return null; }
             end = matcher.end();
         }
-        return end == value.length() && end > 0 ? total : null;
+        return end == value.length() && end > 0 && total > 0 ? total : null;
     }
 }

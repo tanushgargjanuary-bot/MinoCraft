@@ -1,61 +1,108 @@
 # MinoCraft
 
-Server-as-code for an Indian Minecraft 1.8.8/1.8.9 cracked PvP server.
+Server-as-code for a cracked-mode Indian Minecraft PvP server targeting Minecraft 1.8.8/1.8.9.
+
+> **Current state:** Phase 3 operational-hardening work is on `phase-3/operational-readiness`, PR #4 is open, and production has not been deployed. This repository is not a one-click production installer. Read [the agent handoff](docs/AGENT-HANDOFF.md) and [project state](docs/PROJECT-STATE.md) before changing or operating it.
+
+## Start here
+
+1. **New agent / contributor:** read [AGENTS.md](AGENTS.md), then [docs/AGENT-HANDOFF.md](docs/AGENT-HANDOFF.md).
+2. **Current status and verified evidence:** [docs/PROJECT-STATE.md](docs/PROJECT-STATE.md).
+3. **Architecture and runtime boundaries:** [docs/architecture.md](docs/architecture.md).
+4. **Local staging:** [staging/README.md](staging/README.md).
+5. **Owner deployment procedure:** [docs/deployment.md](docs/deployment.md).
+6. **Security operations:** [docs/phase-3-operations.md](docs/phase-3-operations.md).
+7. **Release gates:** [docs/production-readiness.md](docs/production-readiness.md).
+8. **Chronological engineering history:** [docs/WORKLOG.md](docs/WORKLOG.md).
 
 ## Repository map
 
-- `configs/server/` — server properties and Java 17 launch script
-- `configs/plugins/` — plugin configuration and compatibility notes
-- `plugins/FairPlayRetention/` — Java 17 plugin, tests and Maven build
-- `docs/` — deployment and production-readiness gates
-- `scripts/` — safe maintenance scripts
+| Path | Purpose |
+|---|---|
+| `AGENTS.md` | Mandatory instructions and safety boundaries for future agents |
+| `configs/server/` | Server configuration templates and panel startup script |
+| `configs/plugins/` | Plugin config fragments, examples and compatibility notes |
+| `plugins/FairPlayRetention/` | Java 17 plugin source, Maven build and unit tests |
+| `scripts/` | Production startup, maintenance, encrypted backup, CI smoke and staging E2E |
+| `docker-compose.staging.yml` | Disposable local/CI staging stack |
+| `docs/` | Architecture, deployment, security, state, handoff and readiness evidence |
 
-## Phase 1 runtime
+## Intended runtime
 
-- Minecraft server: PandaSpigot 1.8.8
-- Java: 17
-- Container: 2 GiB; JVM heap: `-Xms1300M -Xmx1300M`
-- Player cap: 30
-- FairPlayRetention: HikariCP + MySQL when all credentials are supplied; persistent embedded H2 otherwise
-- Daily reset: 00:00 Asia/Kolkata
+- Minecraft: 1.8.8 server, with 1.8.9 client support to be validated.
+- Server: PandaSpigot 1.8.8 build 226; SHA-256 is pinned in startup and CI scripts.
+- Java: 17 for the server and FairPlayRetention runtime.
+- Host target: shared 2 GiB node, 1,300 MiB JVM heap, maximum 30 players.
+- Authentication: `online-mode=false`; AuthMe is the identity boundary.
+- Permissions: LuckPerms Bukkit 5.4.145.
+- Daily time zone: `Asia/Kolkata`; reset at 00:00 IST.
+- Persistent FairPlayRetention storage: H2 by default; MySQL when a nonblank JDBC URL is configured in the private secrets file. A configured but unreachable MySQL endpoint fails startup; it does not silently fall back.
 
-## Production plugin set
+These are target settings, not proof that a 30-player load test or production deployment has passed.
 
-Live production should contain only the gameplay/runtime plugins listed below and FairPlayRetention. FastAsyncWorldEdit (FAWE) is **setup-only**: do not keep it in the live production plugins directory on the 2 GiB host. Build/enable the pinned legacy FAWE fork in a separate build/staging environment to prepare maps, then remove it before production startup.
+## Runtime components
 
-## Pinned server and plugin candidates
+The intended gameplay/plugin candidates and exact upstream sources are listed below. A version pin is not, by itself, a compatibility or security approval.
 
-These are version-pinned upstream sources/download pages for the intended 1.8.8 + Java 17 stack. Compatibility is not inferred from the version number alone: the production-readiness matrix must be run on the exact PandaSpigot build before deployment.
-
-| Component | Pinned version/source | Download or source |
+| Component | Candidate pin | Role / qualification |
 |---|---|---|
-| PandaSpigot | Minecraft 1.8.8 build 226; SHA256 `ac73146b275230cbd0612ef0f3d6b40333abd3182beae457cad5321efff6359b` | [Source commit](https://github.com/hpfxd/PandaSpigot/commit/6bee6735a5d5503a312c61a2b4da3df8a7212586) · [Build 226 paperclip](https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/226/downloads/paperclip) |
-| LuckPerms Bukkit | 5.4.145 | [Bukkit release](https://modrinth.com/plugin/luckperms/version/v5.4.145-bukkit) |
-| AuthMeReloaded | 5.6.0 legacy JAR for 1.8.x–1.17.x | [Official release](https://github.com/AuthMe/AuthMeReloaded/releases/tag/5.6.0) |
-| SkinsRestorer | 15.12.6 Bukkit JAR | [Official release](https://github.com/SkinsRestorer/SkinsRestorer/releases/tag/15.12.6) |
-| ViaVersion | 5.12.3 | [Hangar release](https://hangar.papermc.io/ViaVersion/ViaVersion/versions/5.12.3/) |
-| GrimAC | 2.3.74 | [Official release](https://github.com/GrimAnticheat/Grim/releases/tag/v2.3.74) |
-| DiscordSRV | 1.30.5 | [Official release](https://github.com/DiscordSRV/DiscordSRV/releases/tag/v1.30.5) |
-| spark | 1.10.119 | [Spigot version history](https://www.spigotmc.org/resources/spark.57242/history) |
-| FastAsyncWorldEdit | Legacy 1.8.8 fork, source commit `d4fd5a1fec09e8a74e82f9193ec56346d6cb9a72` | [Pinned legacy source](https://github.com/RefineDevelopment/FastAsyncWorldEdit-Legacy/tree/d4fd5a1fec09e8a74e82f9193ec56346d6cb9a72) |
+| PandaSpigot | 1.8.8 build 226 | [Build 226](https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/226/downloads/paperclip); SHA-256 checked by startup/CI |
+| AuthMeReloaded | 5.6.0 legacy | [Official release](https://github.com/AuthMe/AuthMeReloaded/releases/tag/5.6.0); cracked-mode login boundary |
+| ProtocolLib | 5.4.0 | [Official release](https://github.com/dmulloy2/ProtocolLib/releases/tag/5.4.0); required by AuthMe 5.6.0 for inventory/tab protections |
+| LuckPerms Bukkit | 5.4.145 | [Bukkit release](https://modrinth.com/plugin/luckperms/version/v5.4.145-bukkit); rank and permission groups |
+| SkinsRestorer | 15.12.6 | [Official release](https://github.com/SkinsRestorer/SkinsRestorer/releases/tag/15.12.6); skin support |
+| ViaVersion | 5.12.3 | [Hangar release](https://hangar.papermc.io/ViaVersion/ViaVersion/versions/5.12.3/); additional client-version compatibility |
+| GrimAC | 2.3.74 | [Official release](https://github.com/GrimAnticheat/Grim/releases/tag/v2.3.74); anti-cheat |
+| DiscordSRV | 1.30.5 | [Official release](https://github.com/DiscordSRV/DiscordSRV/releases/tag/v1.30.5); Discord integration and staff account linking |
+| spark | 1.10.119 | [Spigot version history](https://www.spigotmc.org/resources/spark.57242/history); profiling |
+| FairPlayRetention | 0.3.0 in source | Built from this repository; daily ranked allowance, grace/pass groups, moderation guards and webhooks |
+| FastAsyncWorldEdit legacy fork | source commit `d4fd5a1fec09e8a74e82f9193ec56346d6cb9a72` | [Pinned legacy source](https://github.com/RefineDevelopment/FastAsyncWorldEdit-Legacy/tree/d4fd5a1fec09e8a74e82f9193ec56346d6cb9a72); setup-only map preparation; do not run on the 2 GiB production host |
 
-**FAWE setup-only note:** modern upstream FAWE releases target newer Minecraft versions; do not install current FAWE 2.x on 1.8.8. The legacy fork above is source-pinned and must be built with its Gradle wrapper. It has no published immutable release artifact at the pinned source revision. Use it only in a separate map-building environment, then remove it before deploying the lean live plugins directory.
+Upstream release/source links are recorded in the historical pin table in the repository history and the relevant plugin configuration notes. Before a release, verify the exact artifact URL, checksum, platform variant and license for every plugin. The CI server smoke loads a defined nine-artifact set; it is not a substitute for proving the entire final production plugin directory.
 
-**PandaSpigot pin:** staging and CI use PandaSpigot 1.8.8 build 226 from the fixed build URL above and verify SHA256 `ac73146b275230cbd0612ef0f3d6b40333abd3182beae457cad5321efff6359b` before boot.
+## FairPlayRetention
 
-## FairPlayRetention behavior
+The plugin has no StrikePractice/Duels API dependency. Its configurable integration points are command names, LuckPerms groups/nodes, payment expiry callback and Discord webhooks.
 
-- No StrikePractice or Duels API dependencies.
-- Configurable command interception for Ranked-only commands.
-- Three-day `trial_vip` grace period.
-- 45 minutes of online playtime per IST day after grace; restriction is permission/group based and never kicks players.
-- LuckPerms group transitions for `trial_vip`, `supporter`, and `restricted`.
-- Staff punishment guard: helpers are limited to 30-minute mutes and cannot ban/kick; moderators are limited to 24-hour temporary mutes/bans and cannot permanently ban; `fairplay.admin` bypasses these caps.
-- Five-minute PvP combat lock for staff moderation commands.
-- Async Discord webhooks for reports and staff moderation audit.
-- `/howitworks` uses configurable lines and funding placeholders.
-- `/report <player> <reason>` has a per-player cooldown.
+- First-join grace: 72 hours in the `trial_vip` group.
+- Daily free ranked allowance: 45 online minutes after grace, measured in IST.
+- On exhaustion: move to `restricted`; do not kick the player.
+- Ranked/rematch/spectate command gating is configured in `config.yml`.
+- Paid pass expiry is an integration API, not a payment processor.
+- Staff moderation guard enforces configured command/duration constraints; command syntax must match the exact installed moderation plugin.
+- Reports and moderation audit events are written to the local server log before best-effort Discord delivery. Logs must be retained/backed up; they are not tamper-proof external audit storage.
 
-Build locally with `cd plugins/FairPlayRetention && mvn clean verify`. GitHub Actions runs Maven unit tests and a headless PandaSpigot 1.8.8 build 226 boot smoke test with pinned Java 17 plugin artifacts; it verifies the server SHA256 and fails on plugin load exceptions.
+See [FairPlayRetention README](plugins/FairPlayRetention/README.md) and [architecture](docs/architecture.md).
 
-See [docs/production-readiness.md](docs/production-readiness.md) before deploying. LuckPerms rank setup is in [configs/plugins/LuckPerms/](configs/plugins/LuckPerms/). Local Docker staging instructions are in [staging/README.md](staging/README.md); use `docker-compose.staging.yml` and `scripts/check-staging-logs.ps1` on Windows Docker Desktop.
+## Local verification
+
+From repository root:
+
+```bash
+cd plugins/FairPlayRetention
+mvn --batch-mode --no-transfer-progress clean verify
+cd ../..
+bash -n scripts/backup-encrypted.sh scripts/test-backup-encrypted.sh scripts/cron-maintenance.sh scripts/production-start.sh scripts/e2e-staging-test.sh scripts/ci-server-smoke.sh
+bash scripts/test-backup-encrypted.sh
+```
+
+Docker staging E2E:
+
+```bash
+# Build/package first, then from repository root:
+FAIRPLAY_JAR=plugins/FairPlayRetention/target/FairPlayRetention.jar \
+  bash scripts/e2e-staging-test.sh
+```
+
+The E2E script expects Docker Compose and downloads pinned server/AuthMe/ProtocolLib/LuckPerms artifacts. It validates plugin enablement, H2 startup, RCON and a LuckPerms transition. It does **not** install the AuthMe security override fragment or connect Minecraft clients. Live AuthMe tests are documented in [docs/authme-live-validation.md](docs/authme-live-validation.md).
+
+The backup harness uses a fake `age` executable. It tests fail-closed control flow and filesystem safety, not encryption correctness. A real off-node encrypted backup and isolated restore remain release gates.
+
+## Non-negotiable safety boundaries
+
+- Never commit real tokens, passwords, webhook URLs, database credentials, private age identities or server secrets.
+- Never infer that cracked-mode usernames identify their owners before AuthMe login.
+- Never grant staff permissions based only on Minecraft names or Discord display names.
+- Never use the backup script against a running server; `SERVER_STOPPED=true` is an operator assertion, not an automatic process check.
+- Never treat a CI plugin-load pass as live authentication/security proof.
+- Merge PR #4 only after current-head CI is green, required live security/recovery gates are evidenced, and the owner explicitly approves. Production deployment requires a separate explicit owner decision.

@@ -1,0 +1,15 @@
+# Merge these keys into the generated AuthMeReloaded 5.6.0 config.yml.
+# This is an override fragment, NOT a replacement AuthMe config.
+# AuthMe 5.6.0 legacy builds require ProtocolLib for these packet protections.
+settings:
+  sessions:
+    enabled: false
+  restrictions:
+    allowChat: false
+    allowMovement: false
+    ForceSingleSession: true
+    maxRegPerIp: 2
+    ProtectInventoryBeforeLogIn: true
+    DenyTabCompleteBeforeLogin: true
+  registration:
+    force: true

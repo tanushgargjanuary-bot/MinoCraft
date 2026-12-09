@@ -16,12 +16,15 @@ services:
       MAX_MEMORY: "1300M"
       JAVA_VERSION: "17"
       ONLINE_MODE: "FALSE"
-      ENABLE_RCON: "false"
+      ENABLE_RCON: "true"
+      RCON_PASSWORD: "${STAGING_RCON_PASSWORD:-minocraft-staging-rcon-only}"
+      RCON_PORT: "25575"
+      UID: "${STAGING_UID:-1000}"
+      GID: "${STAGING_GID:-1000}"
       USE_AIKAR_FLAGS: "false"
       JVM_OPTS: "-XX:+UseG1GC -XX:MaxGCPauseMillis=100"
     volumes:
-      - ./staging/server:/data
-      - ./staging/plugins:/data/plugins:ro
+      - ${STAGING_SERVER_DIR:-./staging/server}:/data
     mem_limit: 2g
     cpus: 2.0
     stdin_open: true
