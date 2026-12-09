@@ -65,6 +65,8 @@ CI success is not evidence for items 2–10. See [production-readiness.md](produ
 
 Re-verify CI on the exact current head before relying on it, then work the open gates in order: reachable staging with the AuthMe override merged into the generated config, the two-client live validation plan in `docs/authme-live-validation.md`, the failure drills (Discord errors, disk quota, real off-node restore), the full production plugin set, the owner access review, and the load/client matrix. Record evidence per gate in `docs/production-readiness.md`. Do not deploy production without a separate explicit owner decision.
 
+Dependabot opened PRs #8–#16 on 2026-12-09 after the ported config landed; they are routine maintenance. Merge them individually after their own CI passes; treat the HikariCP major bump as a runtime change requiring owner review.
+
 ## Source of truth
 
 Current source/config/scripts/tests and GitHub workflow evidence take precedence over this summary. Record any change in [WORKLOG.md](WORKLOG.md). A doc or checklist statement is not itself proof of runtime behaviour.
