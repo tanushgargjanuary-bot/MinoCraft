@@ -14,12 +14,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Validate operations shell scripts
         run: bash -n configs/server/start.sh scripts/backup-encrypted.sh scripts/test-backup-encrypted.sh scripts/cron-maintenance.sh scripts/production-start.sh scripts/e2e-staging-test.sh scripts/ci-server-smoke.sh
       - name: Test encrypted backup failure safety
         run: bash scripts/test-backup-encrypted.sh
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -29,7 +29,7 @@ jobs:
         working-directory: plugins/FairPlayRetention
         run: mvn --batch-mode --no-transfer-progress clean verify
       - name: Upload FairPlayRetention.jar
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: FairPlayRetention.jar
           path: plugins/FairPlayRetention/target/FairPlayRetention.jar
@@ -41,18 +41,18 @@ jobs:
     needs: build
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
       - name: Set up Java 21 for the pinned spark source build
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
       - name: Download FairPlayRetention build artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: FairPlayRetention.jar
           path: artifacts
@@ -64,9 +64,9 @@ jobs:
     needs: build
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Download FairPlayRetention build artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: FairPlayRetention.jar
           path: artifacts
