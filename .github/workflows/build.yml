@@ -52,7 +52,7 @@ jobs:
           distribution: temurin
           java-version: "21"
       - name: Download FairPlayRetention build artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: FairPlayRetention.jar
           path: artifacts
@@ -66,7 +66,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Download FairPlayRetention build artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: FairPlayRetention.jar
           path: artifacts
