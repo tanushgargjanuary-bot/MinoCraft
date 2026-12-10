@@ -45,6 +45,7 @@ Other plugin versions appear in README and plugin notes. They still need exact a
 - Workflow [47335769587](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47335769587) passed build, server-smoke and staging-e2e on Phase 3 head `5111acf650e5d29c256af52b0b43d8e4d8dec923`, which was squash-merged to main as `4a533a9`.
 - Workflow [48411875763](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/48411875763) passed all three jobs on main `4a533a9` immediately after that merge.
 - PR #6's original workflow [48045867302](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/48045867302) failed with a runner-level error before any step ran; a re-run passed build and server-smoke.
+- Workflow [48494350822](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/48494350822) passed build, staging-e2e and server-smoke on main `564c821` after the Dependabot PRs #8–#16 (actions major bumps, maven plugin updates, HikariCP 7.1.0) were merged on 2026-12-10.
 
 These runs prove Maven tests, shell/backup harness checks, the headless PandaSpigot 226 plugin smoke and the Docker staging E2E (including the new server-JAR checksum verification) for those exact SHAs only.
 

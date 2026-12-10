@@ -17,6 +17,7 @@ The repository contains FairPlayRetention, pinned server/plugin dependencies, Au
 - Workflow [47335769587](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/47335769587) on Phase 3 head `5111acf650e5d29c256af52b0b43d8e4d8dec923`: build, server-smoke and staging-e2e all passed (2026-12-04). That head was squash-merged to main as `4a533a9`.
 - Workflow [48411875763](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/48411875763) on main `4a533a9` after the Phase 3 merge: build, staging-e2e and server-smoke all passed (2026-12-09).
 - PR #6's original workflow [48045867302](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/48045867302) failed with a runner-level error before any step executed; a re-run on the same head passed build and server-smoke (2026-12-09).
+- Workflow [48494350822](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/48494350822) on main `564c821` after the Dependabot PRs #8–#16 (actions major bumps, maven plugin updates, HikariCP 7.1.0) were merged: build, staging-e2e and server-smoke all passed (2026-12-10).
 - Older pre-fix and cancelled runs are historical detail; see [WORKLOG.md](WORKLOG.md). A green run is evidence only for the exact SHA and jobs it shows — re-check GitHub Actions before relying on any of the above for a newer commit.
 
 ## Compatibility pins
@@ -65,7 +66,7 @@ CI success is not evidence for items 2–10. See [production-readiness.md](produ
 
 Re-verify CI on the exact current head before relying on it, then work the open gates in order: reachable staging with the AuthMe override merged into the generated config, the two-client live validation plan in `docs/authme-live-validation.md`, the failure drills (Discord errors, disk quota, real off-node restore), the full production plugin set, the owner access review, and the load/client matrix. Record evidence per gate in `docs/production-readiness.md`. Do not deploy production without a separate explicit owner decision.
 
-Dependabot opened PRs #8–#16 on 2026-12-09 after the ported config landed; they are routine maintenance. Merge them individually after their own CI passes; treat the HikariCP major bump as a runtime change requiring owner review.
+Dependabot PRs #8–#16 (github-actions major bumps, maven plugin updates, HikariCP 5.1.0 → 7.1.0) were merged on 2026-12-10, each green on its own head first; the final combined main state is evidenced by workflow [48494350822](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/48494350822) on `564c821`. The HikariCP runtime/MySQL path is still covered by the open section D database gate and has not been exercised live.
 
 ## Source of truth
 

@@ -2,6 +2,15 @@
 
 This is a chronological engineering record. New entries go at the top, below this introduction. Do not rewrite historical test outcomes; append corrections when new evidence supersedes them.
 
+## 2026-12-10 — Dependabot follow-on PRs merged
+
+- **Merged PRs #8–#16**, the nine Dependabot updates opened when the ported config landed: actions/upload-artifact 4→7, actions/checkout 4→7, actions/download-artifact 4→8, actions/setup-java 4→6, maven-resources-plugin 3.3.1→3.5.0, maven-jar-plugin 3.4.2→3.5.1, maven-compiler-plugin 3.13.0→3.16.0, maven-clean-plugin 3.4.0→3.5.0, and HikariCP 5.1.0→7.1.0.
+- **Evidence:** every PR head had green build, server-smoke and staging-e2e before merge. Dependabot auto-rebased #11, #13 and #15 after adjacent-hunk conflicts; each rebased head was re-verified green before its merge. Final combined state: workflow [48494350822](https://github.com/tanushgargjanuary-bot/MinoCraft/actions/runs/48494350822) on main `564c821` passed build, staging-e2e and server-smoke.
+- **Transient failures:** two staging-e2e runs (#11, #15) failed with exit code 1 during the initial nine-parallel-PR window (network contention; neither change touches that job). Both passed on re-run; log download was unavailable at diagnosis time (results-receiver EOF), so the exact flaking step was not captured.
+- **Residual risk:** HikariCP 7.x is a major runtime-dependency bump. CI compiles and unit-tests it but does not exercise a live MySQL connection. The existing section D MySQL gate in production-readiness.md now applies to HikariCP 7.1.0 and remains open.
+- **Also resolved:** the Node 20 / setup-java v4 deprecation annotations on earlier runs are addressed by the actions bumps.
+- **Release decision:** unchanged — production undeployed; live gates still open.
+
 ## 2026-12-09 — Repository completion pass (Phases 1–3 merged; open PRs resolved)
 
 - **Owner instruction:** The owner asked to complete the project after a status review. Treated as explicit authorization to merge the reviewed open PRs and finish all repository-side work. Production remains undeployed; live gates were not touched.
