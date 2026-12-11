@@ -13,6 +13,8 @@ class StaffDurationGuardTest {
         assertEquals(StaffDurationGuard.Result.ALLOW, StaffDurationGuard.evaluate(cmd("mute", "1800s"), true, false, false));
         assertEquals(StaffDurationGuard.Result.BLOCK_DURATION, StaffDurationGuard.evaluate(cmd("tempmute", "31m"), true, false, false));
         assertEquals(StaffDurationGuard.Result.BLOCK_PERMANENT, StaffDurationGuard.evaluate(new String[]{"mute", "Player"}, true, false, false));
+        assertEquals(StaffDurationGuard.Result.BLOCK_PERMANENT, StaffDurationGuard.evaluate(cmd("mute", "0"), true, false, false));
+        assertEquals(StaffDurationGuard.Result.BLOCK_PERMANENT, StaffDurationGuard.evaluate(cmd("tempmute", "0s"), true, false, false));
     }
 
     @Test void helperCannotBanOrKick() {
@@ -28,6 +30,7 @@ class StaffDurationGuardTest {
         assertEquals(StaffDurationGuard.Result.BLOCK_DURATION, StaffDurationGuard.evaluate(cmd("tempban", "24h1s"), false, true, false));
         assertEquals(StaffDurationGuard.Result.BLOCK_PERMANENT, StaffDurationGuard.evaluate(cmd("ban", "1d"), false, true, false));
         assertEquals(StaffDurationGuard.Result.BLOCK_PERMANENT, StaffDurationGuard.evaluate(new String[]{"tempban", "Player"}, false, true, false));
+        assertEquals(StaffDurationGuard.Result.BLOCK_PERMANENT, StaffDurationGuard.evaluate(cmd("tempban", "0s"), false, true, false));
     }
 
     @Test void adminAndNonStaffAreNotRestricted() {
@@ -39,6 +42,8 @@ class StaffDurationGuardTest {
         assertEquals(1800L, StaffDurationGuard.parseDurationSeconds("30m"));
         assertEquals(86400L, StaffDurationGuard.parseDurationSeconds("1d"));
         assertEquals(5400L, StaffDurationGuard.parseDurationSeconds("1h30m"));
+        assertNull(StaffDurationGuard.parseDurationSeconds("0"));
+        assertNull(StaffDurationGuard.parseDurationSeconds("0m"));
         assertNull(StaffDurationGuard.parseDurationSeconds("999999999999999999999d"));
         assertNull(StaffDurationGuard.parseDurationSeconds("1x"));
     }
