@@ -1,3 +1,9 @@
+> **What this is:** Infrastructure-as-code, configuration templates, and a Java plugin for a cracked-mode Indian Minecraft 1.8 PvP server.
+> **Who it's for:** Server operators studying automated backup, staging, and retention-plugin setups for legacy Minecraft servers.
+> **Status:** Active server repository — 2026-12-15
+
+---
+
 # MinoCraft
 
 Server-as-code for a cracked-mode Indian Minecraft PvP server targeting Minecraft 1.8.8/1.8.9.
