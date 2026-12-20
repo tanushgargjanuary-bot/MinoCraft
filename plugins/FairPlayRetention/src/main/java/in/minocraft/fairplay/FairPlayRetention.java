@@ -139,8 +139,8 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
                     lastAccountingMillis.put(player.getUniqueId(), joinedAt);
                     if (player.isOnline()) {
                         refreshAccess(player, state);
-                        if (!state.inGrace(joinedAt, graceMillis) && !state.hasPass(joinedAt)
-                                && state.dailyLimitReached(dailyLimitSeconds) && notifiedLimit.add(player.getUniqueId())) {
+                        if (RetentionAccounting.isRestricted(state, joinedAt, graceMillis, dailyLimitSeconds)
+                                && notifiedLimit.add(player.getUniqueId())) {
                             player.sendMessage(ChatColor.YELLOW
                                     + "Your 45 minutes of daily Ranked time are used. Unranked remains available; your allowance resets at 00:00 IST.");
                         }
@@ -163,12 +163,12 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
             Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
                 try {
                     PlayerState before = store.loadOrCreate(id, now, today);
-                    if (before.inGrace(now, graceMillis) || before.hasPass(now)) {
+                    if (RetentionAccounting.isExempt(before, now, graceMillis)) {
                         Bukkit.getScheduler().runTask(this, () -> refreshAccessIfOnline(player, before));
                         return;
                     }
-                    long eligibleFrom = eligibleStartMillis(before, previousMillis);
-                    long elapsedSeconds = Math.max(0L, (now - eligibleFrom) / 1000L);
+                    long eligibleFrom = RetentionAccounting.eligibleStartMillis(before, previousMillis, graceMillis);
+                    long elapsedSeconds = RetentionAccounting.elapsedSeconds(eligibleFrom, now);
                     if (elapsedSeconds <= 0) return;
                     addSecondsAcrossIstMidnight(id, eligibleFrom, now, elapsedSeconds);
                     PlayerState after = store.load(id, today);
@@ -189,24 +189,10 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         }
     }
 
-    private long eligibleStartMillis(PlayerState state, long fromMillis) {
-        long eligibleFrom = Math.max(fromMillis, state.firstJoinMillis() + graceMillis);
-        if (state.passExpiryMillis() > eligibleFrom) eligibleFrom = state.passExpiryMillis();
-        return eligibleFrom;
-    }
-
     private void addSecondsAcrossIstMidnight(UUID id, long fromMillis, long toMillis, long elapsedSeconds) throws SQLException {
-        LocalDate fromDay = java.time.Instant.ofEpochMilli(fromMillis).atZone(IndiaClock.ZONE).toLocalDate();
-        LocalDate toDay = java.time.Instant.ofEpochMilli(toMillis).atZone(IndiaClock.ZONE).toLocalDate();
-        if (fromDay.equals(toDay)) {
-            store.addDailySeconds(id, fromDay, elapsedSeconds);
-            return;
+        for (RetentionAccounting.DailySlice slice : RetentionAccounting.splitAcrossIstMidnight(fromMillis, toMillis, elapsedSeconds)) {
+            store.addDailySeconds(id, slice.day(), slice.seconds());
         }
-        long boundary = fromDay.plusDays(1).atStartOfDay(IndiaClock.ZONE).toInstant().toEpochMilli();
-        long beforeMidnight = Math.max(0L, (boundary - fromMillis) / 1000L);
-        long afterMidnight = Math.max(0L, elapsedSeconds - beforeMidnight);
-        if (beforeMidnight > 0) store.addDailySeconds(id, fromDay, beforeMidnight);
-        if (afterMidnight > 0) store.addDailySeconds(id, toDay, afterMidnight);
     }
 
     @EventHandler public void onQuit(PlayerQuitEvent event) {
@@ -215,9 +201,9 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         PlayerState state = stateCache.remove(id);
         long now = indiaClock.millis();
         notifiedLimit.remove(id);
-        if (previous == null || state == null || state.inGrace(now, graceMillis) || state.hasPass(now)) return;
-        long eligibleFrom = eligibleStartMillis(state, previous);
-        long elapsed = Math.max(0L, (now - eligibleFrom) / 1000L);
+        if (previous == null || state == null || RetentionAccounting.isExempt(state, now, graceMillis)) return;
+        long eligibleFrom = RetentionAccounting.eligibleStartMillis(state, previous, graceMillis);
+        long elapsed = RetentionAccounting.elapsedSeconds(eligibleFrom, now);
         if (elapsed > 0) Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
             try { addSecondsAcrossIstMidnight(id, eligibleFrom, now, elapsed); }
             catch (SQLException ex) { getLogger().log(Level.WARNING, "Could not persist final playtime for " + id, ex); }
@@ -232,7 +218,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
         long now = indiaClock.millis();
         boolean grace = state.inGrace(now, graceMillis);
         boolean pass = state.hasPass(now);
-        boolean restricted = !grace && !pass && state.dailyLimitReached(dailyLimitSeconds);
+        boolean restricted = RetentionAccounting.isRestricted(state, now, graceMillis, dailyLimitSeconds);
 
         UUID uuid = player.getUniqueId();
         luckPerms.getUserManager().modifyUser(uuid, user -> {
@@ -321,8 +307,7 @@ public final class FairPlayRetention extends JavaPlugin implements Listener {
             return;
         }
         long now = indiaClock.millis();
-        boolean allowed = state.inGrace(now, graceMillis) || state.hasPass(now)
-                || !state.dailyLimitReached(dailyLimitSeconds);
+        boolean allowed = !RetentionAccounting.isRestricted(state, now, graceMillis, dailyLimitSeconds);
         if (!allowed) {
             event.setCancelled(true);
             actor.sendMessage(ChatColor.RED + "Your daily Ranked time is used. Unranked is still available; reset is at 00:00 IST.");

@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.nio.file.Files;
 import java.sql.*;
 import java.time.LocalDate;
+import java.util.Objects;
 import java.util.UUID;
 
 final class UsageStore implements Closeable {
@@ -162,6 +163,15 @@ final class UsageStore implements Closeable {
                 insert.setLong(3, expiryMillis);
                 insert.executeUpdate();
             }
+        }
+    }
+
+    synchronized int pruneDailyBefore(LocalDate cutoffDay) throws SQLException {
+        Objects.requireNonNull(cutoffDay, "cutoffDay must not be null");
+        try (Connection c = dataSource.getConnection();
+             PreparedStatement delete = c.prepareStatement("DELETE FROM fpr_daily WHERE day_key < ?")) {
+            delete.setString(1, cutoffDay.toString());
+            return delete.executeUpdate();
         }
     }
 
