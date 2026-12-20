@@ -52,4 +52,28 @@ class UsageStoreTest {
         }
     }
 
+    @Test void pruneDailyBeforeDeletesOnlyStrictlyOlderBuckets() throws Exception {
+        UUID player = UUID.randomUUID();
+        LocalDate cutoff = LocalDate.of(2026, 12, 10);
+        try (UsageStore db = UsageStore.open(temp, "data/prune-check", "", 3306, "", "", "", "")) {
+            db.loadOrCreate(player, 1_800_000_000_000L, cutoff);
+            db.addDailySeconds(player, cutoff.minusDays(2), 100);
+            db.addDailySeconds(player, cutoff.minusDays(1), 200);
+            db.addDailySeconds(player, cutoff, 300);
+            db.addDailySeconds(player, cutoff.plusDays(1), 400);
+
+            assertEquals(2, db.pruneDailyBefore(cutoff));
+            assertEquals(0L, db.load(player, cutoff.minusDays(2)).dailySeconds());
+            assertEquals(0L, db.load(player, cutoff.minusDays(1)).dailySeconds());
+            assertEquals(300L, db.load(player, cutoff).dailySeconds());
+            assertEquals(400L, db.load(player, cutoff.plusDays(1)).dailySeconds());
+            assertThrows(NullPointerException.class, () -> db.pruneDailyBefore(null));
+        }
+    }
+
+    @Test void openWithUrlRejectsNonMysqlJdbcScheme() {
+        assertThrows(java.sql.SQLException.class,
+                () -> UsageStore.openWithUrl(temp, "data/rejected", "jdbc:h2:mem:disallowed", "", ""));
+    }
+
 }
